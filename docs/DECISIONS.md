@@ -12,6 +12,69 @@ undo.
 
 ---
 
+## 2026-11-28 — Material views in Analytics → Production
+
+Requested: visual views of material use (wax, crt, pkt) beside the
+Production tables. Agreed plan, built as asked.
+
+- **A view switcher, not more tabs.** Under the period controls a
+  segmented control picks one view: Overview · Usage over time ·
+  Material flow · Stock runway · Packets · Wax check. It lives in
+  `?view=` (beside the hub's `?tab=`, same native `replaceState`), only
+  the active view renders, and the three tables stay below whatever the
+  view. The wax-check banner and the Produced/Sold tiles moved into
+  Overview; the "Wax used vs. what production needed" chart moved
+  unchanged into Wax check.
+- **Still hand-built (Epic 17).** New primitives in
+  `src/features/analytics/components/`: `SmallMultiples`,
+  `StackedBarChart`, `WaterfallChart`, `FlowDiagram`, `Treemap`,
+  `CalendarHeatmap`, `RunwayBar`, `Sparkline` (in `StatTile`, which
+  also got a meter and a neutral delta). All layout math is pure and
+  tested in `material-chart-math.ts` (squarified treemap, waterfall,
+  two-column flow, calendar grid, stacks, runway). Every chart is wrapped
+  in `ChartPanel`: a one-line text summary (also the aria label) and a
+  "View as table" switch. No entrance motion; value changes use
+  `MOTION.updateMs`.
+- **No dual axis.** Usage over time is synced small multiples (wax kg,
+  crt, pkt, each on its own scale) on one band x-axis with one shared
+  crosshair; each panel's header reads out its value at the hovered
+  period. Arrow keys move the crosshair when the chart has focus.
+- **Flow bands in carton equivalents.** kg, crt and pkt can't share a
+  width scale, so the flow converts: wax ÷ the kg per carton this
+  period's production took (7 if none), pkt ÷ 30. Labels keep the real
+  units. Below `sm` the ribbons become a list with a bar per flow.
+- **Runway.** `avgDailyUse` = use over the trend window ÷ the days of
+  it that have passed (a running period counts only up to now);
+  `daysLeft` = closing ÷ that, null when nothing was used. "Use" is
+  `CONSUMED` + net sale use (`UsedQuantity`). Thresholds are the
+  proposed defaults, named constants `RUNWAY_CRITICAL_DAYS = 7`,
+  `RUNWAY_WARN_DAYS = 14`. Days are rounded *down* for display so a
+  critical row never reads "7 days".
+- **"Runs out before the product's stock" is a quantity check, not a
+  rate race.** `neededForStock` = the packaging the finished goods on
+  hand use when sold (1 crt per whole carton of every product; 30 pkt per
+  carton of the products packed in that packet). A packet with less on
+  hand is flagged "short". Comparing two days-left figures would depend
+  on two noisy rates; this doesn't.
+- **Server additions** (`ComputeProductionReport`): trend points carry
+  `waxUsedKg`, `cartonsUsed`, `packetsUsed`, `packetsByMaterial`;
+  `previous` totals (the trend's second-to-last bucket, or
+  `PreviousRangePeriod` for a custom range); `daily` packaging use, one
+  point per local day whatever the granularity (`BuildDayBuckets`,
+  capped at 400); `windowDays`; product rows carry `packetMaterialId`.
+  Also fixed: the Production query never selected `packaging`, so the
+  Zod parse from #16 failed.
+- **Chart colors.** Added `--chart-series-3..6` (the dataviz reference
+  aqua, violet, magenta, green), ordered after amber + blue so every
+  adjacent pair passes the CVD gate in both modes (validated against
+  #ffffff and the dark card #171717). Packets by type use slots 1–6 in
+  report order (entity-stable), folding the rest into "Other". Wax,
+  crt and pkt are amber, blue and aqua in every view. Heatmap is one
+  hue (blue) mixed toward the card surface. **Gotcha:** Tailwind's
+  `@theme inline` only emits `--color-*` tokens some class uses, so
+  `var(--color-chart-series-4)` from JS is undefined; new code uses the
+  raw `--chart-series-N` vars.
+
 ## 2026-11-28 — Packaging in Analytics; materials named by unit
 
 - **Analytics → Production has a Packaging table** next to Raw materials,
