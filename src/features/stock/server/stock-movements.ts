@@ -59,7 +59,8 @@ export async function RecordStockCount(input: {
 
 // Inbound stock from production (Epic 4), in cartons. The wax that went
 // into it (cartons × kg per carton) is taken off the Wax balance in the
-// same transaction, so nobody records raw-material use by hand.
+// same transaction, so nobody records raw-material use by hand. Refused
+// (409 INSUFFICIENT_WAX) when the Wax balance can't cover it.
 export async function AcceptStock(input: {
   productId: string;
   cartons: number;

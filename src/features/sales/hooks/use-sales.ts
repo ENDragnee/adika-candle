@@ -44,8 +44,8 @@ export function useSale(id: string) {
 }
 
 // Errors are left to the caller: the Record Sale dialog handles the
-// INSUFFICIENT_STOCK answer itself (it asks the user to confirm) and
-// toasts everything else.
+// INSUFFICIENT_STOCK answer itself (it asks the user to confirm), shows
+// INSUFFICIENT_PACKAGING inline (a hard block) and toasts everything else.
 export function useCreateSale() {
   const queryClient = useQueryClient();
 

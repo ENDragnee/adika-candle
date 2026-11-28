@@ -7,6 +7,12 @@ import {
 } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/server/domain-error";
+import { DEFAULT_MATERIAL_ALERT_LEVEL } from "../material-units";
+import {
+  type MaterialShortage,
+  ShortageAfter,
+  ShortageError,
+} from "./material-shortage";
 
 async function FindActiveMaterial(materialId: string) {
   const material = await prisma.rawMaterial.findUnique({
@@ -30,14 +36,20 @@ export async function FindWaxMaterial(tx: Tx | typeof prisma) {
     where: { name: { equals: WAX_MATERIAL_NAME, mode: "insensitive" } },
   });
   return (
-    existing ?? tx.rawMaterial.create({ data: { name: WAX_MATERIAL_NAME } })
+    existing ??
+    tx.rawMaterial.create({
+      data: {
+        name: WAX_MATERIAL_NAME,
+        lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.GENERAL,
+      },
+    })
   );
 }
 
-// Written by AcceptStock inside its own transaction. Never blocked by a
-// low or negative wax balance (matching Stock) — the Dashboard flags a
-// negative balance, and a wax count shows any gap as under-production
-// in Analytics → Production.
+// Written by AcceptStock inside its own transaction. Refused
+// (INSUFFICIENT_WAX) when the Wax balance can't cover it — before
+// 2026-11-28 the balance was allowed to go negative. A wax count still
+// shows any gap as under-production in Analytics → Production.
 export async function ConsumeWaxForProduction(
   tx: Tx,
   input: { quantityKg: Prisma.Decimal; note: string; createdById: string },
@@ -48,6 +60,14 @@ export async function ConsumeWaxForProduction(
     wax.id,
     input.quantityKg.negated(),
   );
+  const shortage = ShortageAfter(wax, input.quantityKg, balanceAfterKg);
+  if (shortage) {
+    throw ShortageError(
+      "INSUFFICIENT_WAX",
+      "Not enough wax to accept this stock. Record the wax delivery first",
+      [shortage],
+    );
+  }
   return tx.rawMaterialLedgerEntry.create({
     data: {
       materialId: wax.id,
@@ -84,7 +104,11 @@ export async function FindCartonMaterial(tx: Tx | typeof prisma) {
     });
   }
   return tx.rawMaterial.create({
-    data: { name: CARTON_MATERIAL_NAME, kind: "CARTON" },
+    data: {
+      name: CARTON_MATERIAL_NAME,
+      kind: "CARTON",
+      lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.CARTON,
+    },
   });
 }
 
@@ -103,7 +127,13 @@ export async function CreatePacketMaterial(tx: Tx, name: string) {
       "PACKET_NAME_TAKEN",
     );
   }
-  return tx.rawMaterial.create({ data: { name, kind: "PACKET" } });
+  return tx.rawMaterial.create({
+    data: {
+      name,
+      kind: "PACKET",
+      lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.PACKET,
+    },
+  });
 }
 
 // An existing packet a product is being linked to.
@@ -119,9 +149,11 @@ export async function FindPacketMaterial(tx: Tx | typeof prisma, id: string) {
 }
 
 // Written by RecordSale inside its own transaction: the cartons and
-// packets the sale took off the shelf (PackagingForSale). Like wax, a low
-// or negative packaging balance never blocks a sale — the balance goes
-// negative and a stock count corrects it.
+// packets the sale took off the shelf (PackagingForSale). Refused
+// (INSUFFICIENT_PACKAGING) when the carton or packet balance can't cover
+// it — before 2026-11-28 the balance was allowed to go negative. Every
+// shortage is reported at once, so the seller sees both when both are
+// short.
 export async function UsePackagingForSale(
   tx: Tx,
   input: {
@@ -142,6 +174,7 @@ export async function UsePackagingForSale(
     uses.push({ materialId: input.packetMaterialId, quantity: input.packets });
   }
 
+  const shortages: MaterialShortage[] = [];
   for (const use of uses) {
     const quantity = new Prisma.Decimal(use.quantity);
     const balanceAfterKg = await ApplyMaterialDelta(
@@ -149,6 +182,13 @@ export async function UsePackagingForSale(
       use.materialId,
       quantity.negated(),
     );
+    const shortage = await CheckShortage(
+      tx,
+      use.materialId,
+      quantity,
+      balanceAfterKg,
+    );
+    if (shortage) shortages.push(shortage);
     await tx.rawMaterialLedgerEntry.create({
       data: {
         materialId: use.materialId,
@@ -161,11 +201,36 @@ export async function UsePackagingForSale(
       },
     });
   }
+  if (shortages.length > 0) {
+    throw ShortageError(
+      "INSUFFICIENT_PACKAGING",
+      "Not enough packaging for this sale. Record the delivery first",
+      shortages,
+    );
+  }
+}
+
+// The shortage a write left behind, with the material's name for the
+// message; null when the balance still covers it.
+async function CheckShortage(
+  tx: Tx,
+  materialId: string,
+  needed: Prisma.Decimal,
+  balanceAfter: Prisma.Decimal,
+): Promise<MaterialShortage | null> {
+  if (!balanceAfter.lessThan(0)) return null;
+  const material = await tx.rawMaterial.findUniqueOrThrow({
+    where: { id: materialId },
+    select: { id: true, name: true, kind: true },
+  });
+  return ShortageAfter(material, needed, balanceAfter);
 }
 
 // Undoes (SALE_VOID) or re-applies (SALE_RESTORE) the packaging a sale
 // used, from its own SALE_USE rows — so the materials it actually took
-// are returned, even if the product's packet has changed since.
+// are returned, even if the product's packet has changed since. A void
+// only gives packaging back and is never refused; a restore uses it
+// again, so it is refused like a new sale when the balance can't cover it.
 export async function ReversePackagingForSale(
   tx: Tx,
   input: {
@@ -179,10 +244,20 @@ export async function ReversePackagingForSale(
     where: { saleId: input.saleId, type: "SALE_USE" },
     orderBy: { createdAt: "asc" },
   });
+  const shortages: MaterialShortage[] = [];
   for (const use of uses) {
     const delta =
       input.type === "SALE_VOID" ? use.quantityKg : use.quantityKg.negated();
     const balanceAfterKg = await ApplyMaterialDelta(tx, use.materialId, delta);
+    if (input.type === "SALE_RESTORE") {
+      const shortage = await CheckShortage(
+        tx,
+        use.materialId,
+        use.quantityKg,
+        balanceAfterKg,
+      );
+      if (shortage) shortages.push(shortage);
+    }
     await tx.rawMaterialLedgerEntry.create({
       data: {
         materialId: use.materialId,
@@ -194,6 +269,13 @@ export async function ReversePackagingForSale(
         createdById: input.createdById,
       },
     });
+  }
+  if (shortages.length > 0) {
+    throw ShortageError(
+      "INSUFFICIENT_PACKAGING",
+      "Not enough packaging to restore this sale. Record the delivery first, or leave it voided",
+      shortages,
+    );
   }
 }
 

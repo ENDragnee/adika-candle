@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { NotifyError } from "@/components/feedback/notify-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,13 +12,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProducts } from "@/features/products/hooks/use-products";
+import {
+  ReadShortage,
+  type ShortageInfo,
+  ShortageNotice,
+} from "@/features/raw-materials/components/shortage-notice";
 import { FormatKg } from "@/lib/format";
 import { CARTON_SIZE_META, CartonsToKg } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useAcceptStock } from "../hooks/use-stock";
 
 // Stock from production, in cartons. The wax it used is taken off the Wax
-// balance automatically (shown below so nobody records it twice).
+// balance automatically (shown below so nobody records it twice). The API
+// refuses it (409 INSUFFICIENT_WAX) when the Wax balance can't cover
+// it; the reason shows here until the product or cartons change.
 export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
   const { data: productsResult, isLoading: productsLoading } = useProducts({
     pageSize: MAX_PAGE_SIZE,
@@ -28,6 +36,7 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
   const [productId, setProductId] = useState("");
   const [cartons, setCartons] = useState("");
   const [note, setNote] = useState("");
+  const [shortage, setShortage] = useState<ShortageInfo | null>(null);
   const acceptStock = useAcceptStock();
 
   const product = activeProducts.find((item) => item.id === productId);
@@ -36,13 +45,21 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    await acceptStock.mutateAsync({
-      productId,
-      cartons: cartonCount,
-      note: note.trim() ? note.trim() : undefined,
-    });
-
-    onSuccess();
+    try {
+      await acceptStock.mutateAsync({
+        productId,
+        cartons: cartonCount,
+        note: note.trim() ? note.trim() : undefined,
+      });
+      onSuccess();
+    } catch (error) {
+      const blocked = ReadShortage(error);
+      if (blocked) {
+        setShortage(blocked);
+        return;
+      }
+      NotifyError(error, "Couldn't accept stock");
+    }
   }
 
   return (
@@ -53,7 +70,10 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
         </label>
         <Select
           value={productId}
-          onValueChange={setProductId}
+          onValueChange={(value) => {
+            setProductId(value);
+            setShortage(null);
+          }}
           disabled={productsLoading}
         >
           <SelectTrigger id="accept-stock-product" className="w-full">
@@ -79,7 +99,10 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
           min="0"
           inputMode="decimal"
           value={cartons}
-          onChange={(event) => setCartons(event.target.value)}
+          onChange={(event) => {
+            setCartons(event.target.value);
+            setShortage(null);
+          }}
           required
         />
         {product && cartonCount > 0 && (
@@ -100,6 +123,7 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
           onChange={(event) => setNote(event.target.value)}
         />
       </div>
+      {shortage && <ShortageNotice info={shortage} />}
       <Button
         loading={acceptStock.isPending}
         type="submit"
@@ -107,7 +131,8 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
           acceptStock.isPending ||
           productsLoading ||
           !product ||
-          !(cartonCount > 0)
+          !(cartonCount > 0) ||
+          shortage !== null
         }
         className="mt-1"
       >
