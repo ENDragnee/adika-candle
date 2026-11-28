@@ -12,31 +12,31 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model User {
-  id              String   @id @default(cuid())
-  name            String
-  email           String   @unique
-  emailVerified   Boolean  @default(false)
-  image           String?
-  username        String?  @unique
-  displayUsername String?
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  emailVerified      Boolean   @default(false)
+  image              String?
+  username           String?   @unique
+  displayUsername    String?
   // Deactivation flag (Epic 7). better-auth's own sign-in has no concept of
   // this — gating happens in customSession (src/lib/auth.ts), which returns
   // role: null, permissions: [] for an inactive user so every
   // CheckPermission/CheckAnyPermission call and layout role gate rejects
   // them post-login without touching the auth flow itself. See
   // docs/DECISIONS.md, "Epic 7 decisions".
-  isActive        Boolean  @default(true)
+  isActive           Boolean   @default(true)
   // Account lockout (Epic 24): consecutive failed sign-ins, reset on a
   // successful one. At the System page's threshold the account is locked
   // until `lockedUntil`; an Admin can unlock it early.
-  failedSignInCount Int       @default(0)
-  lockedUntil       DateTime?
+  failedSignInCount  Int       @default(0)
+  lockedUntil        DateTime?
   // Set when someone else chose this person's password (account creation
   // or a reset). Until they pick their own, every page sends them to
   // /auth/change-password and they hold no permissions.
-  mustChangePassword Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  mustChangePassword Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   roleId String?
   role   Role?   @relation(fields: [roleId], references: [id])
@@ -179,9 +179,15 @@ model Product {
   stockLedgerEntries   StockLedgerEntry[]
   sales                Sale[]
   materialRequirements ProductMaterialRequirement[]
+  // The packet this product is sold in (a PACKET raw material). Created
+  // with the product; several products can share one. Null only for
+  // products made before packaging was tracked, until the seed backfills.
+  packetMaterialId     String?
+  packetMaterial       RawMaterial?                 @relation("ProductPacket", fields: [packetMaterialId], references: [id])
   createdAt            DateTime                     @default(now())
   updatedAt            DateTime                     @updatedAt
 
+  @@index([packetMaterialId])
   @@map("product")
 }
 
@@ -302,13 +308,28 @@ model StockLedgerEntry {
 // no UnitConversion reuse, see docs/epics/14-raw-materials-production-tracking.md.
 // ---------------------------------------------------------------------------
 
+// What a material is for, and so what unit it is counted in. GENERAL
+// materials (Wax, Kir) are counted in kg. Packaging is counted in pieces:
+// one shared CARTON material (crt) and one PACKET material (pkt) per
+// product, created with the product. Sales use packaging up automatically
+// (SALE_USE entries). The quantity columns keep their `Kg` names and hold
+// the count in this unit — see docs/DECISIONS.md.
+enum RawMaterialKind {
+  GENERAL
+  CARTON
+  PACKET
+}
+
 model RawMaterial {
   id                   String                       @id @default(cuid())
   name                 String                       @unique
   isActive             Boolean                      @default(true)
+  kind                 RawMaterialKind              @default(GENERAL)
   balance              RawMaterialBalance?
   ledgerEntries        RawMaterialLedgerEntry[]
   materialRequirements ProductMaterialRequirement[]
+  // Products packed in this packet (kind PACKET only).
+  packetProducts       Product[]                    @relation("ProductPacket")
   createdAt            DateTime                     @default(now())
   updatedAt            DateTime                     @updatedAt
 
@@ -319,6 +340,13 @@ enum RawMaterialEntryType {
   RECEIVED
   CONSUMED
   ADJUSTMENT
+  // Packaging a sale used (cartons + packets), written by RecordSale.
+  // Kept apart from CONSUMED so the wax check only sees production.
+  SALE_USE
+  // Reverses a SALE_USE when its sale is voided, and re-applies it when
+  // the sale is restored — same pairing as the stock ledger.
+  SALE_VOID
+  SALE_RESTORE
 }
 
 model RawMaterialBalance {
@@ -336,15 +364,21 @@ model RawMaterialLedgerEntry {
   materialId     String
   material       RawMaterial          @relation(fields: [materialId], references: [id])
   type           RawMaterialEntryType
-  // Positive magnitude for RECEIVED/CONSUMED (direction implied by type);
-  // the signed difference applied for ADJUSTMENT (a stock count, Epic 21).
+  // Positive magnitude for RECEIVED/CONSUMED/SALE_USE/SALE_VOID/
+  // SALE_RESTORE (direction implied by type); the signed difference
+  // applied for ADJUSTMENT (a stock count, Epic 21). In the material's
+  // unit: kg, or pieces for packaging.
   quantityKg     Decimal
   balanceAfterKg Decimal
   note           String?
+  // Set on SALE_USE/SALE_VOID/SALE_RESTORE — the sale that used it.
+  saleId         String?
+  sale           Sale?                @relation(fields: [saleId], references: [id])
   createdById    String
   createdAt      DateTime             @default(now())
 
   @@index([materialId, createdAt])
+  @@index([saleId])
   @@map("raw_material_ledger_entry")
 }
 
@@ -448,12 +482,12 @@ enum SalePaymentType {
 }
 
 model Sale {
-  id                 String             @id @default(cuid())
-  referenceCode      String             @unique // via GenerateCode()
+  id                 String                   @id @default(cuid())
+  referenceCode      String                   @unique // via GenerateCode()
   productId          String
-  product            Product            @relation(fields: [productId], references: [id])
+  product            Product                  @relation(fields: [productId], references: [id])
   customerId         String? // null = walk-in
-  customer           Customer?          @relation(fields: [customerId], references: [id])
+  customer           Customer?                @relation(fields: [customerId], references: [id])
   inputQuantity      Decimal
   inputUnitName      String // snapshot, e.g. "CARTON"
   inputRatioToKg     Decimal // snapshot of ratio used at sale time
@@ -467,7 +501,7 @@ model Sale {
   costPerKgAtSale    Decimal?
   paymentType        SalePaymentType
   createdById        String
-  createdAt          DateTime           @default(now())
+  createdAt          DateTime                 @default(now())
   // Void, never delete (Epic 21): a voided sale keeps its row for the
   // audit trail, its stock/loan effects are reversed by SALE_VOID ledger
   // entries, and every analytics aggregate excludes it.
@@ -476,6 +510,9 @@ model Sale {
   voidReason         String?
   stockLedgerEntries StockLedgerEntry[]
   loanTransactions   LoanTransaction[]
+  // Packaging (cartons + packets) this sale used, and its void/restore
+  // reversals.
+  materialEntries    RawMaterialLedgerEntry[]
 
   @@index([productId, createdAt])
   @@index([customerId, createdAt])

@@ -102,7 +102,7 @@ export async function AcceptStock(input: {
     });
     await ConsumeWaxForProduction(tx, {
       quantityKg,
-      note: `Made ${cartons.toString()} ctn of ${product.name}`,
+      note: `Made ${cartons.toString()} crt of ${product.name}`,
       createdById: input.createdById,
     });
     return entry;

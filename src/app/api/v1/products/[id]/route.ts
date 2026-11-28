@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { CanSeeCost } from "@/features/products/cost-access";
+import {
+  RenameOwnPacket,
+  ResolvePacket,
+} from "@/features/products/server/product-packet";
 import type {
   ProductDTO,
   UpdateProductInput,
@@ -98,25 +102,39 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
       );
     }
 
-    const { lowStockThresholdCartons, ...rest } = body;
+    const { lowStockThresholdCartons, packet, ...rest } = body;
     const size = body.cartonSize ?? existing.cartonSize;
 
     try {
-      const product = await prisma.product.update({
-        where: { id: params?.id },
-        data: {
-          ...rest,
-          ...(lowStockThresholdCartons !== undefined && {
-            lowStockThresholdKg:
-              lowStockThresholdCartons === null
-                ? null
-                : KgFromCartons(
-                    new Prisma.Decimal(lowStockThresholdCartons),
-                    size,
-                  ),
-          }),
-        },
-        include: ACTIVE_PRICE_INCLUDE,
+      const product = await prisma.$transaction(async (tx) => {
+        const name = body.name ?? existing.name;
+        const packetMaterialId = packet
+          ? (await ResolvePacket(tx, packet, name)).id
+          : existing.packetMaterialId;
+        if (!packet) {
+          await RenameOwnPacket(tx, {
+            packetMaterialId,
+            oldName: existing.name,
+            newName: name,
+          });
+        }
+        return tx.product.update({
+          where: { id: existing.id },
+          data: {
+            ...rest,
+            packetMaterialId,
+            ...(lowStockThresholdCartons !== undefined && {
+              lowStockThresholdKg:
+                lowStockThresholdCartons === null
+                  ? null
+                  : KgFromCartons(
+                      new Prisma.Decimal(lowStockThresholdCartons),
+                      size,
+                    ),
+            }),
+          },
+          include: ACTIVE_PRICE_INCLUDE,
+        });
       });
       return ToProductDTO(product, CanSeeCost(session?.permissions));
     } catch (err) {

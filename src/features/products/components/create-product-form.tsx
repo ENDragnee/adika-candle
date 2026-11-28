@@ -16,6 +16,13 @@ import { useCategories } from "@/features/categories/hooks/use-categories";
 import { CARTON_SIZE_META, CARTON_SIZES, type CartonSize } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useCreateProduct } from "../hooks/use-products";
+import {
+  IsPacketDraftReady,
+  NEW_PACKET_DRAFT,
+  type PacketDraft,
+  PacketPicker,
+  ToPacketChoice,
+} from "./packet-picker";
 
 export function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
   const router = useRouter();
@@ -27,6 +34,7 @@ export function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [cartonSize, setCartonSize] = useState<CartonSize>("NORMAL");
+  const [packet, setPacket] = useState<PacketDraft>(NEW_PACKET_DRAFT);
   const createProduct = useCreateProduct();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -36,6 +44,7 @@ export function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
       name,
       categoryId,
       cartonSize,
+      packet: ToPacketChoice(packet, name),
     });
     onSuccess();
     router.push(`/manager/products/${product.id}`);
@@ -105,10 +114,15 @@ export function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
           been recorded.
         </p>
       </div>
+      <PacketPicker value={packet} onChange={setPacket} productName={name} />
       <Button
         loading={createProduct.isPending}
         type="submit"
-        disabled={createProduct.isPending || activeCategories.length === 0}
+        disabled={
+          createProduct.isPending ||
+          activeCategories.length === 0 ||
+          !IsPacketDraftReady(packet)
+        }
         className="mt-1"
       >
         <PlusIcon data-icon="inline-start" />

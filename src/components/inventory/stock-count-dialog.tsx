@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { FormatKg, FormatSignedKg } from "@/lib/format";
+import { FormatKg, FormatNumber, FormatSignedKg } from "@/lib/format";
 import {
   FormatPacking,
   FormatPackingBreakdown,
@@ -38,6 +38,9 @@ type CountProps =
   | {
       kind: "kg";
       currentKg: string;
+      // Raw materials counted in something other than kg (packaging, in
+      // whole crt/pkt). Defaults to kg with decimals.
+      unit?: { short: string; whole: boolean };
       onSubmit: (input: {
         countedKg: number;
         reason: string;
@@ -79,6 +82,13 @@ export function StockCountDialog(
     props.kind === "packing" ? props.currentCartons : props.currentKg,
   );
   const difference = counted === null ? null : counted - current;
+  const unit = props.kind === "kg" ? props.unit : undefined;
+  const FormatAmount = (value: number, signed = false) => {
+    if (!unit) return signed ? FormatSignedKg(value) : FormatKg(value);
+    const text = `${FormatNumber(Math.abs(value))} ${unit.short}`;
+    if (value < 0) return `−${text}`;
+    return signed && value > 0 ? `+${text}` : text;
+  };
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,7 +125,9 @@ export function StockCountDialog(
           <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">
             <span className="text-muted-foreground">Recorded balance</span>
             <span className="font-medium tabular-nums">
-              {isPacking ? FormatPackingBreakdown(current) : FormatKg(current)}
+              {isPacking
+                ? FormatPackingBreakdown(current)
+                : FormatAmount(current)}
             </span>
           </div>
           {isPacking ? (
@@ -153,14 +165,14 @@ export function StockCountDialog(
           ) : (
             <div className="flex flex-col gap-1.5">
               <label htmlFor="count-kg" className="text-sm font-medium">
-                Counted on hand (kg)
+                Counted on hand ({unit?.short ?? "kg"})
               </label>
               <Input
                 id="count-kg"
                 type="number"
-                step="any"
+                step={unit?.whole ? "1" : "any"}
                 min="0"
-                inputMode="decimal"
+                inputMode={unit?.whole ? "numeric" : "decimal"}
                 value={countedKg}
                 onChange={(event) => setCountedKg(event.target.value)}
                 required
@@ -174,7 +186,7 @@ export function StockCountDialog(
                 : `Correction: ${
                     isPacking
                       ? FormatPacking(difference, "CARTON", { signed: true })
-                      : FormatSignedKg(difference)
+                      : FormatAmount(difference, true)
                   }`}
             </p>
           )}

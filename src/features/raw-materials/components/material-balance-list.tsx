@@ -10,11 +10,13 @@ import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatKg, FormatRelative } from "@/lib/format";
+import { FormatRelative } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
 import { useRawMaterialBalances } from "../hooks/use-raw-materials";
+import { MATERIAL_KIND_BADGE } from "../labels";
+import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
 import { FetchRawMaterialBalances } from "../services/raw-material.service";
 import type { RawMaterialBalanceDTO } from "../validators/raw-material.schema";
 
@@ -38,17 +40,36 @@ export function MaterialBalanceList({
       key: "name",
       header: "Material",
       sortKey: "name",
-      cell: (balance) =>
-        detailHrefBase ? (
-          <Link
-            href={`${detailHrefBase}/${balance.materialId}`}
-            className="font-medium underline-offset-4 hover:underline"
-          >
-            {balance.materialName}
-          </Link>
-        ) : (
-          <span className="font-medium">{balance.materialName}</span>
-        ),
+      cell: (balance) => (
+        <span className="flex flex-col gap-0.5">
+          {detailHrefBase ? (
+            <Link
+              href={`${detailHrefBase}/${balance.materialId}`}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              {balance.materialName}
+            </Link>
+          ) : (
+            <span className="font-medium">{balance.materialName}</span>
+          )}
+          {balance.kind === "PACKET" && (
+            <span className="text-xs text-muted-foreground">
+              {balance.usedBy.length > 0
+                ? `Used by ${balance.usedBy.map((product) => product.name).join(", ")}`
+                : "Not used by any product"}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: "kind",
+      header: "Type",
+      cell: (balance) => (
+        <ToneBadge tone={MATERIAL_KIND_BADGE[balance.kind].tone}>
+          {MATERIAL_KIND_BADGE[balance.kind].label}
+        </ToneBadge>
+      ),
     },
     {
       key: "quantity",
@@ -64,7 +85,7 @@ export function MaterialBalanceList({
                 quantity < 0 && "text-destructive",
               )}
             >
-              {FormatKg(balance.quantityKg)}
+              {FormatMaterialQuantity(balance.quantityKg, balance.kind)}
             </span>
             {quantity < 0 && (
               <ToneBadge
@@ -92,7 +113,20 @@ export function MaterialBalanceList({
 
   const exportColumns: ExportColumn<RawMaterialBalanceDTO>[] = [
     { header: "Material", value: (balance) => balance.materialName },
-    { header: "On hand (kg)", value: (balance) => balance.quantityKg },
+    {
+      header: "Type",
+      value: (balance) => MATERIAL_KIND_BADGE[balance.kind].label,
+    },
+    { header: "On hand", value: (balance) => balance.quantityKg },
+    {
+      header: "Unit",
+      value: (balance) => MATERIAL_KIND_META[balance.kind].unit,
+    },
+    {
+      header: "Used by",
+      value: (balance) =>
+        balance.usedBy.map((product) => product.name).join(", "),
+    },
     { header: "Last movement", value: (balance) => balance.updatedAt ?? "" },
   ];
 

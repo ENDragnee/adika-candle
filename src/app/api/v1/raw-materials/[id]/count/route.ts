@@ -1,9 +1,10 @@
+import { FormatMaterialQuantity } from "@/features/raw-materials/material-units";
 import { RecordMaterialCount } from "@/features/raw-materials/server/material-movements";
 import {
   RawMaterialLedgerEntrySchema,
   ToRawMaterialLedgerEntryDTO,
 } from "@/features/raw-materials/validators/raw-material.schema";
-import { MaterialName } from "@/lib/activity/names";
+import { MaterialNameAndKind } from "@/lib/activity/names";
 import { CreateApiRoute } from "@/lib/api-handlers/rest.handler";
 import {
   type StockCountInput,
@@ -18,11 +19,11 @@ export const POST = CreateApiRoute<StockCountInput, Params>({
   requiresAuth: { status: true, permission: "stock:adjust" },
   responseSchema: RawMaterialLedgerEntrySchema,
   activity: async ({ body, result, params }) => {
-    const name = await MaterialName(params?.id);
+    const { name, kind } = await MaterialNameAndKind(params?.id);
     return {
       type: "materials",
       action: "material.count",
-      message: `Recorded a stock count of ${body.countedKg} kg for ${name} (${Number(result.quantityKg) >= 0 ? "+" : ""}${result.quantityKg} kg)`,
+      message: `Recorded a stock count of ${FormatMaterialQuantity(body.countedKg, kind)} for ${name} (${FormatMaterialQuantity(result.quantityKg, kind, { signed: true })})`,
       severity: "WARN",
       entityType: "material",
       entityId: params?.id,

@@ -5,11 +5,21 @@ import type {
   RawMaterialLedgerEntry,
 } from "@/generated/prisma/client";
 import { ListQuerySchema } from "@/lib/list-query";
+import { RAW_MATERIAL_KINDS } from "../material-units";
+
+export const RawMaterialKindSchema = z.enum(RAW_MATERIAL_KINDS);
+
+// Products sold in a packet (empty for every other kind).
+const UsedBySchema = z.array(z.object({ id: z.string(), name: z.string() }));
 
 export const RawMaterialSchema = z.object({
   id: z.string(),
   name: z.string(),
   isActive: z.boolean(),
+  // GENERAL is counted in kg, CARTON in crt, PACKET in pkt — see
+  // ../material-units.ts.
+  kind: RawMaterialKindSchema,
+  usedBy: UsedBySchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -18,6 +28,18 @@ export type RawMaterialDTO = z.infer<typeof RawMaterialSchema>;
 
 export const RawMaterialListResponseSchema = z.array(RawMaterialSchema);
 
+export const RAW_MATERIAL_KIND_FILTERS = [
+  "ALL",
+  ...RAW_MATERIAL_KINDS,
+] as const;
+
+export const RawMaterialListQuerySchema = z.object({
+  kind: z.enum(RAW_MATERIAL_KIND_FILTERS).default("ALL"),
+});
+
+// The catalog only makes general materials (Wax, Kir…). Packets are made
+// with their product, and the one carton material by the seed / first
+// sale.
 export const CreateRawMaterialInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
 });
@@ -35,11 +57,27 @@ export type UpdateRawMaterialInput = z.infer<
   typeof UpdateRawMaterialInputSchema
 >;
 
-export function ToRawMaterialDTO(material: RawMaterial): RawMaterialDTO {
+// Every material query that builds a DTO includes this, for `usedBy`.
+export const MATERIAL_USED_BY_INCLUDE = {
+  packetProducts: {
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  },
+} as const;
+
+type WithUsedBy = {
+  packetProducts: { id: string; name: string }[];
+};
+
+export function ToRawMaterialDTO(
+  material: RawMaterial & WithUsedBy,
+): RawMaterialDTO {
   return {
     id: material.id,
     name: material.name,
     isActive: material.isActive,
+    kind: material.kind,
+    usedBy: material.packetProducts,
     createdAt: material.createdAt.toISOString(),
     updatedAt: material.updatedAt.toISOString(),
   };
@@ -48,6 +86,9 @@ export function ToRawMaterialDTO(material: RawMaterial): RawMaterialDTO {
 export const RawMaterialBalanceSchema = z.object({
   materialId: z.string(),
   materialName: z.string(),
+  kind: RawMaterialKindSchema,
+  usedBy: UsedBySchema,
+  // In the material's unit: kg, or pieces for packaging.
   quantityKg: z.string(),
   // null means this material has never had a balance row created — i.e. no
   // activity has ever been recorded for it.
@@ -67,15 +108,17 @@ export const RawMaterialBalanceQuerySchema = ListQuerySchema(
   "name",
 ).extend({
   materialId: z.string().optional(),
+  kind: RawMaterialKindSchema.optional(),
 });
 
 export type RawMaterialBalanceQuery = z.input<
   typeof RawMaterialBalanceQuerySchema
 >;
 
-type RawMaterialWithBalance = RawMaterial & {
-  balance: RawMaterialBalance | null;
-};
+type RawMaterialWithBalance = RawMaterial &
+  WithUsedBy & {
+    balance: RawMaterialBalance | null;
+  };
 
 export function ToRawMaterialBalanceDTO(
   material: RawMaterialWithBalance,
@@ -83,6 +126,8 @@ export function ToRawMaterialBalanceDTO(
   return {
     materialId: material.id,
     materialName: material.name,
+    kind: material.kind,
+    usedBy: material.packetProducts,
     quantityKg: (material.balance?.quantityKg ?? 0).toString(),
     updatedAt: material.balance?.updatedAt.toISOString() ?? null,
   };
@@ -92,6 +137,9 @@ export const RawMaterialEntryTypeSchema = z.enum([
   "RECEIVED",
   "CONSUMED",
   "ADJUSTMENT",
+  "SALE_USE",
+  "SALE_VOID",
+  "SALE_RESTORE",
 ]);
 
 export const RawMaterialLedgerEntrySchema = z.object({
@@ -101,6 +149,9 @@ export const RawMaterialLedgerEntrySchema = z.object({
   quantityKg: z.string(),
   balanceAfterKg: z.string(),
   note: z.string().nullable(),
+  // The sale behind a SALE_USE/SALE_VOID/SALE_RESTORE entry.
+  saleId: z.string().nullable(),
+  saleReferenceCode: z.string().nullable(),
   createdById: z.string(),
   createdByName: z.string().nullable(),
   createdAt: z.iso.datetime(),
@@ -115,7 +166,9 @@ export const RawMaterialLedgerEntryListResponseSchema = z.array(
 );
 
 export function ToRawMaterialLedgerEntryDTO(
-  entry: RawMaterialLedgerEntry,
+  entry: RawMaterialLedgerEntry & {
+    sale?: { referenceCode: string } | null;
+  },
   createdByName: string | null = null,
 ): RawMaterialLedgerEntryDTO {
   return {
@@ -125,6 +178,8 @@ export function ToRawMaterialLedgerEntryDTO(
     quantityKg: entry.quantityKg.toString(),
     balanceAfterKg: entry.balanceAfterKg.toString(),
     note: entry.note,
+    saleId: entry.saleId,
+    saleReferenceCode: entry.sale?.referenceCode ?? null,
     createdById: entry.createdById,
     createdByName,
     createdAt: entry.createdAt.toISOString(),
@@ -132,9 +187,11 @@ export function ToRawMaterialLedgerEntryDTO(
 }
 
 // RECEIVED only — consumption follows from accepted production
-// (ConsumeWaxForProduction), never typed in. Corrections (ADJUSTMENT) go through the separate
-// stock-count endpoint (POST /api/v1/raw-materials/[id]/count, Epic 21),
-// which needs the stricter stock:adjust permission.
+// (ConsumeWaxForProduction) and sales (UsePackagingForSale), never typed
+// in. Corrections (ADJUSTMENT) go through the separate stock-count
+// endpoint (POST /api/v1/raw-materials/[id]/count, Epic 21), which needs
+// the stricter stock:adjust permission. quantityKg is in the material's
+// unit (kg, or whole pieces for packaging — checked server-side).
 export const RecordMaterialActivityInputSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("RECEIVED"),

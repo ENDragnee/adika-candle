@@ -44,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ToneBadge } from "@/components/ui/tone-badge";
 import { usePagination } from "@/lib/use-pagination";
 import {
   useCreateRawMaterial,
@@ -51,6 +52,7 @@ import {
   useRawMaterials,
   useUpdateRawMaterial,
 } from "../hooks/use-raw-materials";
+import { MATERIAL_KIND_BADGE } from "../labels";
 import type { RawMaterialDTO } from "../validators/raw-material.schema";
 
 function CreateMaterialForm({ onSuccess }: { onSuccess: () => void }) {
@@ -74,7 +76,7 @@ function CreateMaterialForm({ onSuccess }: { onSuccess: () => void }) {
         </label>
         <Input
           id="new-material-name"
-          placeholder="e.g. Wax - Local, Color - Red"
+          placeholder="e.g. Wax, Kir"
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
@@ -155,7 +157,22 @@ function MaterialRow({ material }: { material: RawMaterialDTO }) {
 
   return (
     <TableRow>
-      <TableCell>{material.name}</TableCell>
+      <TableCell>
+        <span className="flex flex-col gap-0.5">
+          <span>{material.name}</span>
+          {material.kind === "PACKET" && material.usedBy.length > 0 && (
+            <span className="text-xs text-muted-foreground">
+              Used by{" "}
+              {material.usedBy.map((product) => product.name).join(", ")}
+            </span>
+          )}
+        </span>
+      </TableCell>
+      <TableCell>
+        <ToneBadge tone={MATERIAL_KIND_BADGE[material.kind].tone}>
+          {MATERIAL_KIND_BADGE[material.kind].label}
+        </ToneBadge>
+      </TableCell>
       <TableCell>{material.isActive ? "Active" : "Inactive"}</TableCell>
       <TableCell>
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
@@ -192,7 +209,11 @@ function MaterialRow({ material }: { material: RawMaterialDTO }) {
                 <AlertDialogTitle>Deactivate material?</AlertDialogTitle>
                 <AlertDialogDescription>
                   &ldquo;{material.name}&rdquo; will no longer be available when
-                  recording activity or editing a product&apos;s recipe.
+                  recording deliveries.
+                  {material.kind === "PACKET" &&
+                    " A packet can only be deactivated once no active product is sold in it."}
+                  {material.kind === "CARTON" &&
+                    " Sales keep using the carton even while it is inactive."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -222,7 +243,7 @@ export function MaterialManager() {
   usePageHeader({
     title: "Raw materials",
     description:
-      "The catalog of production inputs (wax, color dye) tracked separately from finished-goods stock. Deactivating a material hides it from new activity entries and recipe rows without deleting its history.",
+      "Production inputs (wax, kir) in kg, and packaging: the shared carton (crt) and each product's packet (pkt). Packets are made with their product — add or change one from the product's page. Deactivating a material hides it from new deliveries without deleting its history.",
   });
   const pager = usePagination();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -248,7 +269,7 @@ export function MaterialManager() {
         </Dialog>
       </div>
       {isLoading ? (
-        <TableSkeleton columns={3} mobileCard={false} />
+        <TableSkeleton columns={4} mobileCard={false} />
       ) : (
         <>
           <TableContainer>
@@ -256,6 +277,7 @@ export function MaterialManager() {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="bg-muted/50">Name</TableHead>
+                  <TableHead className="bg-muted/50">Type</TableHead>
                   <TableHead className="bg-muted/50">Status</TableHead>
                   <TableHead className="bg-muted/50">Actions</TableHead>
                 </TableRow>
@@ -268,7 +290,7 @@ export function MaterialManager() {
                 ) : (
                   <TableRow className="hover:bg-transparent">
                     <TableCell
-                      colSpan={3}
+                      colSpan={4}
                       className="h-24 text-center text-muted-foreground"
                     >
                       No raw materials yet.

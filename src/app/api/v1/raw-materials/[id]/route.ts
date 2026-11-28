@@ -4,6 +4,7 @@ import type {
   UpdateRawMaterialInput,
 } from "@/features/raw-materials/validators/raw-material.schema";
 import {
+  MATERIAL_USED_BY_INCLUDE,
   RawMaterialSchema,
   ToRawMaterialDTO,
   UpdateRawMaterialInputSchema,
@@ -24,6 +25,7 @@ export const GET = CreateApiRoute<unknown, Params, RawMaterialDTO>({
   handler: async (_body, _session, params) => {
     const material = await prisma.rawMaterial.findUnique({
       where: { id: params?.id },
+      include: MATERIAL_USED_BY_INCLUDE,
     });
 
     if (!material) {
@@ -66,10 +68,29 @@ export const PATCH = CreateApiRoute<
     changes: { ...body },
   }),
   handler: async (body, _session, params) => {
+    // An active product still sold in this packet would keep using it up
+    // on every sale, so a packet in use can't be switched off.
+    if (body.isActive === false) {
+      const users = await prisma.product.findMany({
+        where: { packetMaterialId: params?.id, isActive: true },
+        select: { name: true },
+        orderBy: { name: "asc" },
+      });
+      if (users.length > 0) {
+        return NextResponse.json(
+          {
+            error: `${users.map((user) => user.name).join(", ")} ${users.length === 1 ? "is" : "are"} still sold in this packet. Move ${users.length === 1 ? "it" : "them"} to another packet or deactivate ${users.length === 1 ? "it" : "them"} first.`,
+            code: "PACKET_IN_USE",
+          },
+          { status: 409 },
+        );
+      }
+    }
     try {
       const material = await prisma.rawMaterial.update({
         where: { id: params?.id },
         data: body,
+        include: MATERIAL_USED_BY_INCLUDE,
       });
       return ToRawMaterialDTO(material);
     } catch (err) {

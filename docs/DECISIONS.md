@@ -12,6 +12,47 @@ undo.
 
 ---
 
+## 2026-11-28 — Packaging (cartons and packets) tracked as raw materials
+
+Requested: sales also use up cartons and packets, which should be stocked
+like wax. Each product has its own packet (e.g. a Marel candle ships in a
+Marel packet); the carton, and how many packets it holds, is the same for
+every product. Unit abbreviations are now `crt` and `pkt`.
+
+- **Packaging is a kind of `RawMaterial`, not new tables.** A
+  `RawMaterialKind` (`GENERAL` | `CARTON` | `PACKET`) on the existing
+  material decides its unit: kg for general materials, `crt` for the one
+  shared carton, `pkt` for packets. Balances, receipts, counts, the ledger
+  and the Materials pages all work unchanged. Considered: a separate
+  Packaging model — a second copy of the balance + ledger trio for no
+  difference in behaviour. The quantity columns keep their `Kg` names and
+  hold the count in the material's unit (same call as 2026-11-25: no
+  data-migrating rename). Packaging counts must be whole numbers
+  (`WHOLE_NUMBER_REQUIRED`).
+- **Used at sale, not at production** (owner's choice). `RecordSale`
+  writes `SALE_USE` entries via `UsePackagingForSale`; void/restore write
+  `SALE_VOID`/`SALE_RESTORE` from the sale's own `SALE_USE` rows (linked by
+  `RawMaterialLedgerEntry.saleId`), so a product's packet can change
+  without breaking old sales. Kept apart from `CONSUMED` so the wax check
+  only sees production; Analytics → Production now covers `GENERAL`
+  materials only. Like wax, low packaging never blocks a sale.
+- **The rule** (`PackagingForSale`, `src/lib/packing.ts`): each whole
+  carton sold uses 1 crt + 30 pkt; loose packets use only packets — the
+  opened carton isn't counted (owner's choice). A fractional carton sale
+  (2.5 crt) is 2 crt + 75 pkt.
+- **Every product gets its own packet on creation** ("<product> packet",
+  editable), or can share an existing one (Marel Normal and Marel Plus in
+  one packet). The link is `Product.packetMaterialId`. Renaming a product
+  renames its packet only while the packet is its own and still has the
+  default name. A packet in use by an active product can't be
+  deactivated (`PACKET_IN_USE`). The materials catalog only adds general
+  materials; packets are managed from the product page (Packaging card →
+  Change packet).
+- **The carton material** is found by kind, else a material already
+  named "Carton" (case-insensitive) is taken over, else it is created —
+  like Wax. `pnpm db:seed` creates it and backfills a packet for every
+  existing product.
+
 ## 2026-11-27 — Pinned products: Marel, Plus, Color first
 
 The owner wants three products listed first on Sales and Products, in

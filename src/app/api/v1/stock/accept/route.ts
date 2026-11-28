@@ -17,7 +17,7 @@ export const POST = CreateApiRoute({
     return {
       type: "stock",
       action: "stock.accept",
-      message: `Accepted ${body.cartons} ctn of ${name} (${result.quantityKg} kg of wax used)`,
+      message: `Accepted ${body.cartons} crt of ${name} (${result.quantityKg} kg of wax used)`,
       entityType: "product",
       entityId: body.productId,
       entityLabel: name,

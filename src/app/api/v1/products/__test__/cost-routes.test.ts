@@ -47,6 +47,8 @@ const product = {
   updatedAt: NOW,
   prices: [{ amountPerKg: D(100) }],
   costs: [{ amountPerKg: D(60) }],
+  packetMaterialId: null,
+  packetMaterial: null,
   _count: { stockLedgerEntries: 0 },
 };
 

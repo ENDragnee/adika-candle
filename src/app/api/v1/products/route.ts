@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CanSeeCost } from "@/features/products/cost-access";
+import { ResolvePacket } from "@/features/products/server/product-packet";
 import {
   PINNED_PRODUCT_NAMES,
   PinnedPageWindow,
@@ -127,14 +128,20 @@ export const POST = CreateApiRoute({
 
     for (let attempt = 0; attempt < MAX_SKU_ATTEMPTS; attempt++) {
       try {
-        const product = await prisma.product.create({
-          data: {
-            name: body.name,
-            categoryId: body.categoryId,
-            cartonSize: body.cartonSize,
-            sku: GenerateSku(),
-          },
-          include: ACTIVE_PRICE_INCLUDE,
+        // The product and its packet are made together, so a product is
+        // never left without one.
+        const product = await prisma.$transaction(async (tx) => {
+          const packet = await ResolvePacket(tx, body.packet, body.name);
+          return tx.product.create({
+            data: {
+              name: body.name,
+              categoryId: body.categoryId,
+              cartonSize: body.cartonSize,
+              sku: GenerateSku(),
+              packetMaterialId: packet.id,
+            },
+            include: ACTIVE_PRICE_INCLUDE,
+          });
         });
         return ToProductDTO(product, CanSeeCost(session?.permissions));
       } catch (err) {

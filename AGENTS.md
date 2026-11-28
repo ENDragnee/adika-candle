@@ -36,6 +36,16 @@ Manager sees prices but no money overview. Unit conversions and recipes
 were removed (their tables are unused leftovers). See `docs/DECISIONS.md`.
 New permission `customer:create` — re-run `pnpm db:seed`.
 
+**Packaging (2026-11-28):** cartons and packets are raw materials
+(`RawMaterial.kind` `CARTON` | `PACKET`, counted in `crt` / `pkt`; general
+materials stay in kg — `src/features/raw-materials/material-units.ts`).
+One carton material is shared by all products; each product has a packet
+(`Product.packetMaterialId`), created with the product unless an existing
+one is picked. Sales use packaging up (`PackagingForSale`: 1 crt + 30 pkt
+per whole carton, 1 pkt per loose packet) as `SALE_USE` ledger entries;
+void/restore reverse them. Abbreviations are `crt` and `pkt`. Re-run
+`pnpm db:seed` (creates the carton, backfills packets).
+
 **Cost visibility (2026-11-27):** cost, margin and profit need
 `product:cost` ("View costs"). The Inventory Manager doesn't have it and
 sees prices only. The server enforces it: `ToProductDTO`/`ToSaleDTO` take
