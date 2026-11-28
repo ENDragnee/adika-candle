@@ -75,7 +75,10 @@ drops unused `--color-*` theme tokens.
   alerts (`GET /api/v1/notifications/stock-alerts`) and every toast
   (captured via `useSonner`), with read/clear state in a per-user
   persisted Zustand store (client-only — see DECISIONS).
-- Caching plan awaiting approval: `docs/plans/react-query-caching.md`.
+- React Query: keys only from `qk` (`src/lib/query-keys.ts`); mutations
+  invalidate by group (`Invalidate(queryClient, "sale")`,
+  `src/lib/query-invalidation.ts`); freshness per data type in
+  `src/lib/query-defaults.ts`. Plan: `docs/plans/react-query-caching.md`.
 - Schema changed: run `pnpm db:push`, then `pnpm db:seed`.
 
 **Cost visibility (2026-11-27):** cost, margin and profit need

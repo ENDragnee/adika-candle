@@ -15,6 +15,7 @@ import {
   QueryErrorSurface,
   ShouldRetryQuery,
 } from "@/lib/error-policy";
+import { ApplyQueryDefaults } from "@/lib/query-defaults";
 
 // Per-query/mutation knobs for the global error handling below.
 declare module "@tanstack/react-query" {
@@ -67,52 +68,61 @@ function HandleSessionExpired() {
 // - Client errors (4xx) are never retried — retrying a 403 or 404 only
 //   delays the message.
 export function QueryProvider({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        queryCache: new QueryCache({
-          onError: (error, query) => {
-            const surface = QueryErrorSurface(error, {
-              hasData: query.state.data !== undefined,
-              critical: query.meta?.critical,
-            });
-            if (surface === "SESSION") return HandleSessionExpired();
-            if (surface === "TOAST") {
-              NotifyError(
-                error,
-                query.meta?.errorTitle ?? "Couldn't refresh this page",
-              );
-            }
-          },
-        }),
-        mutationCache: new MutationCache({
-          onError: (error, _variables, _context, mutation) => {
-            const surface = MutationErrorSurface(error, {
-              silentError: mutation.meta?.silentError,
-            });
-            if (surface === "SESSION") return HandleSessionExpired();
-            if (surface === "TOAST") {
-              NotifyError(
-                error,
-                mutation.meta?.errorTitle ?? "That didn't work",
-              );
-            }
-          },
-        }),
-        defaultOptions: {
-          queries: {
-            staleTime: 30 * 1000,
-            refetchOnWindowFocus: false,
-            retry: ShouldRetryQuery,
-            throwOnError: (error, query) =>
-              QueryErrorSurface(error, {
-                hasData: query.state.data !== undefined,
-                critical: query.meta?.critical,
-              }) === "PAGE",
-          },
+  const [queryClient] = useState(() => {
+    const client = new QueryClient({
+      queryCache: new QueryCache({
+        onError: (error, query) => {
+          const surface = QueryErrorSurface(error, {
+            hasData: query.state.data !== undefined,
+            critical: query.meta?.critical,
+          });
+          if (surface === "SESSION") return HandleSessionExpired();
+          if (surface === "TOAST") {
+            NotifyError(
+              error,
+              query.meta?.errorTitle ?? "Couldn't refresh this page",
+            );
+          }
         },
       }),
-  );
+      mutationCache: new MutationCache({
+        onError: (error, _variables, _context, mutation) => {
+          const surface = MutationErrorSurface(error, {
+            silentError: mutation.meta?.silentError,
+          });
+          if (surface === "SESSION") return HandleSessionExpired();
+          if (surface === "TOAST") {
+            NotifyError(error, mutation.meta?.errorTitle ?? "That didn't work");
+          }
+        },
+      }),
+      defaultOptions: {
+        queries: {
+          staleTime: 30 * 1000,
+          refetchOnWindowFocus: false,
+          retry: ShouldRetryQuery,
+          throwOnError: (error, query) =>
+            QueryErrorSurface(error, {
+              hasData: query.state.data !== undefined,
+              critical: query.meta?.critical,
+            }) === "PAGE",
+          // Offline, a query pauses instead of failing — no error page
+          // and no toast — and resumes on reconnect.
+          networkMode: "online",
+        },
+        mutations: {
+          // Offline, a mutation waits (isPaused) instead of failing.
+          // Never "always" or retried: a retried POST could record a
+          // sale twice.
+          networkMode: "online",
+          retry: 0,
+        },
+      },
+    });
+    // Freshness per data type: src/lib/query-defaults.ts.
+    ApplyQueryDefaults(client);
+    return client;
+  });
 
   return (
     <QueryClientProvider client={queryClient}>

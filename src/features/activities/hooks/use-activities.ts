@@ -1,6 +1,11 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
+import { qk } from "@/lib/query-keys";
 import {
   FetchActivities,
   FetchActivityFacets,
@@ -14,18 +19,20 @@ type Filters = Omit<ActivityQuery, "cursor" | "limit">;
 // shifts or duplicates what's already loaded.
 export function useActivities(filters: Filters) {
   return useInfiniteQuery({
-    queryKey: ["activities", filters] as const,
+    queryKey: qk.activities.list(filters),
     queryFn: ({ pageParam }) =>
       FetchActivities({ ...filters, cursor: pageParam, limit: 30 }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    // Keep the loaded rows while a new filter loads.
+    placeholderData: keepPreviousData,
     meta: { errorTitle: "Couldn't load more activity" },
   });
 }
 
 export function useActivityFacets() {
   return useQuery({
-    queryKey: ["activities", "facets"] as const,
+    queryKey: qk.activities.facets,
     queryFn: FetchActivityFacets,
     staleTime: 5 * 60 * 1000,
   });

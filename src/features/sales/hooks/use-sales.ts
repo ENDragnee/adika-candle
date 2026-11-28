@@ -7,7 +7,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { InvalidateLedgerQueries } from "@/lib/query-invalidation";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateSale,
   FetchSale,
@@ -22,13 +23,9 @@ import type {
   VoidSaleInput,
 } from "../validators/sale.schema";
 
-export const salesQueryKey = (query?: SalesQueryParams) =>
-  ["sales", query ?? {}] as const;
-export const saleQueryKey = (id: string) => ["sales", "detail", id] as const;
-
 export function useSales(query?: SalesQueryParams) {
   return useQuery({
-    queryKey: salesQueryKey(query),
+    queryKey: qk.sales.list(query),
     queryFn: () => FetchSales(query),
     // Keep the current rows on screen while a new filter/page loads.
     placeholderData: keepPreviousData,
@@ -37,7 +34,7 @@ export function useSales(query?: SalesQueryParams) {
 
 export function useSale(id: string) {
   return useQuery({
-    queryKey: saleQueryKey(id),
+    queryKey: qk.sales.detail(id),
     queryFn: () => FetchSale(id),
     enabled: Boolean(id),
   });
@@ -55,7 +52,7 @@ export function useCreateSale() {
     // and reports every other failure through NotifyError itself.
     meta: { silentError: true },
     onSuccess: () => {
-      InvalidateLedgerQueries(queryClient);
+      Invalidate(queryClient, "sale");
       toast.success("Sale recorded");
     },
   });
@@ -67,7 +64,7 @@ export function useRestoreSale(id: string) {
   return useMutation({
     mutationFn: (input: RestoreSaleInput) => RestoreSale(id, input),
     onSuccess: (sale) => {
-      InvalidateLedgerQueries(queryClient);
+      Invalidate(queryClient, "sale");
       toast.success(`Sale ${sale.referenceCode} restored`);
     },
     meta: { errorTitle: "Couldn't restore sale" },
@@ -80,7 +77,7 @@ export function useVoidSale(id: string) {
   return useMutation({
     mutationFn: (input: VoidSaleInput) => VoidSale(id, input),
     onSuccess: (sale) => {
-      InvalidateLedgerQueries(queryClient);
+      Invalidate(queryClient, "sale");
       toast.success(`Sale ${sale.referenceCode} voided`);
     },
     meta: { errorTitle: "Couldn't void sale" },

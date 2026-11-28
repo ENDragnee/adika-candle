@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pluralize } from "@/lib/format";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   FetchLogPurgePreview,
   FetchSystemSettings,
@@ -11,11 +13,9 @@ import {
 } from "../services/system.service";
 import type { UpdateSystemSettingsInput } from "../validators/system.schema";
 
-export const SYSTEM_QUERY_KEY = ["system"] as const;
-
 export function useSystemSettings() {
   return useQuery({
-    queryKey: [...SYSTEM_QUERY_KEY, "settings"] as const,
+    queryKey: qk.system.settings,
     queryFn: FetchSystemSettings,
   });
 }
@@ -29,8 +29,8 @@ export function useUpdateSystemSettings(
     mutationFn: (input: UpdateSystemSettingsInput) =>
       UpdateSystemSettings(input),
     onSuccess: (settings) => {
-      queryClient.setQueryData([...SYSTEM_QUERY_KEY, "settings"], settings);
-      queryClient.invalidateQueries({ queryKey: SYSTEM_QUERY_KEY });
+      queryClient.setQueryData(qk.system.settings, settings);
+      Invalidate(queryClient, "system");
       toast.success(successMessage);
       onSaved?.();
     },
@@ -40,7 +40,7 @@ export function useUpdateSystemSettings(
 
 export function useLogPurgePreview() {
   return useQuery({
-    queryKey: [...SYSTEM_QUERY_KEY, "log-purge"] as const,
+    queryKey: qk.system.logPurge,
     queryFn: FetchLogPurgePreview,
   });
 }
@@ -50,8 +50,7 @@ export function usePurgeLogs() {
   return useMutation({
     mutationFn: PurgeLogs,
     onSuccess: ({ deleted }) => {
-      queryClient.invalidateQueries({ queryKey: SYSTEM_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ["activities"] });
+      Invalidate(queryClient, "system");
       toast.success(
         `Removed ${Pluralize(deleted, "old entry", "old entries")}`,
       );

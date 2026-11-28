@@ -1,7 +1,15 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { Paginated } from "@/lib/pagination";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateRawMaterial,
   FetchRawMaterial,
@@ -13,45 +21,54 @@ import {
 } from "../services/raw-material.service";
 import type {
   CreateRawMaterialInput,
+  RawMaterialBalanceDTO,
   UpdateRawMaterialInput,
 } from "../validators/raw-material.schema";
 
-export const RAW_MATERIALS_QUERY_KEY = ["raw-materials"] as const;
-export const rawMaterialsQueryKey = (params: RawMaterialsQueryParams) =>
-  ["raw-materials", params] as const;
-export const rawMaterialQueryKey = (id: string) =>
-  ["raw-materials", id] as const;
-export const RAW_MATERIAL_BALANCES_QUERY_KEY = [
-  "raw-materials",
-  "balances",
-] as const;
-export const rawMaterialBalancesQueryKey = (
-  params: RawMaterialBalancesQueryParams,
-) => ["raw-materials", "balances", params] as const;
-
 export function useRawMaterials(params: RawMaterialsQueryParams = {}) {
   return useQuery({
-    queryKey: rawMaterialsQueryKey(params),
+    queryKey: qk.materials.list(params),
     queryFn: () => FetchRawMaterials(params),
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useRawMaterial(id: string) {
   return useQuery({
-    queryKey: rawMaterialQueryKey(id),
+    queryKey: qk.materials.detail(id),
     queryFn: () => FetchRawMaterial(id),
     enabled: Boolean(id),
   });
 }
 
+// Lists keep their rows while the next page or search loads. A query for
+// one material doesn't: another material's balance must never stand in
+// for it.
 export function useRawMaterialBalances(
   params: RawMaterialBalancesQueryParams = {},
   { enabled = true }: { enabled?: boolean } = {},
 ) {
   return useQuery({
-    queryKey: rawMaterialBalancesQueryKey(params),
+    queryKey: qk.materials.balances(params),
     queryFn: () => FetchRawMaterialBalances(params),
     enabled,
+    placeholderData: params.materialId ? undefined : keepPreviousData,
+  });
+}
+
+function SelectFirst(
+  page: Paginated<RawMaterialBalanceDTO>,
+): RawMaterialBalanceDTO | null {
+  return page.data[0] ?? null;
+}
+
+// One material's balance row (the material detail page).
+export function useRawMaterialBalance(materialId: string) {
+  return useQuery({
+    queryKey: qk.materials.balances({ materialId }),
+    queryFn: () => FetchRawMaterialBalances({ materialId }),
+    enabled: Boolean(materialId),
+    select: SelectFirst,
   });
 }
 
@@ -61,13 +78,7 @@ export function useCreateRawMaterial() {
   return useMutation({
     mutationFn: (input: CreateRawMaterialInput) => CreateRawMaterial(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RAW_MATERIALS_QUERY_KEY });
-      queryClient.invalidateQueries({
-        queryKey: RAW_MATERIAL_BALANCES_QUERY_KEY,
-      });
-      // Alert levels feed the bell (["stock", "alerts"]) and Stock Health.
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      Invalidate(queryClient, "material");
       toast.success("Material added");
     },
     meta: { errorTitle: "Couldn't add material" },
@@ -86,13 +97,8 @@ export function useUpdateRawMaterial() {
       input: UpdateRawMaterialInput;
     }) => UpdateRawMaterial(id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RAW_MATERIALS_QUERY_KEY });
-      queryClient.invalidateQueries({
-        queryKey: RAW_MATERIAL_BALANCES_QUERY_KEY,
-      });
-      // Alert levels feed the bell (["stock", "alerts"]) and Stock Health.
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      // Alert levels feed the bell, Stock Health and the Dashboard.
+      Invalidate(queryClient, "material");
       toast.success("Material updated");
     },
     meta: { errorTitle: "Couldn't save material" },
@@ -105,13 +111,7 @@ export function useDeactivateRawMaterial() {
   return useMutation({
     mutationFn: (id: string) => UpdateRawMaterial(id, { isActive: false }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RAW_MATERIALS_QUERY_KEY });
-      queryClient.invalidateQueries({
-        queryKey: RAW_MATERIAL_BALANCES_QUERY_KEY,
-      });
-      // Alert levels feed the bell (["stock", "alerts"]) and Stock Health.
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      Invalidate(queryClient, "material");
       toast.success("Material deactivated");
     },
     meta: { errorTitle: "Couldn't deactivate material" },

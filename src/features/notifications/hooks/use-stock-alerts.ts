@@ -1,19 +1,29 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { qk } from "@/lib/query-keys";
+import { AlertKey } from "../notification-store";
 import { FetchStockAlerts } from "../services/notification.service";
+import type { StockAlertDTO } from "../validators/stock-alert.schema";
 
-// Under "stock", so every ledger mutation (InvalidateLedgerQueries) and
-// every alert-level change refreshes it.
-export const STOCK_ALERTS_QUERY_KEY = ["stock", "alerts"] as const;
+// The alerts with their read/clear keys, computed once per fetch.
+// Structural sharing keeps `keys` the same array while nothing changed,
+// so the bell's prune effect doesn't re-run on every poll.
+function SelectWithKeys(alerts: StockAlertDTO[]) {
+  return { alerts, keys: alerts.map(AlertKey) };
+}
 
-// The bell is on every page, so it is never the page's main data: a
-// failure toasts instead of taking the page down.
+// Under "stock" (qk.stock.alerts), so every ledger mutation and every
+// alert-level change refreshes it; polled every minute while the tab is
+// visible (src/lib/query-defaults.ts). The bell is on every page, so it
+// is never the page's main data: a failure toasts instead of taking the
+// page down.
 export function useStockAlerts(enabled: boolean) {
   return useQuery({
-    queryKey: STOCK_ALERTS_QUERY_KEY,
+    queryKey: qk.stock.alerts,
     queryFn: FetchStockAlerts,
     enabled,
+    select: SelectWithKeys,
     meta: { critical: false, errorTitle: "Couldn't load stock alerts" },
   });
 }

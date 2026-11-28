@@ -1,8 +1,15 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { PaginationParams } from "@/lib/pagination";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateCategory,
   DeactivateCategory,
@@ -14,14 +21,11 @@ import type {
   UpdateCategoryInput,
 } from "../validators/category.schema";
 
-export const CATEGORIES_QUERY_KEY = ["categories"] as const;
-export const categoriesQueryKey = (params: PaginationParams) =>
-  ["categories", params] as const;
-
 export function useCategories(params: PaginationParams = {}) {
   return useQuery({
-    queryKey: categoriesQueryKey(params),
+    queryKey: qk.categories.list(params),
     queryFn: () => FetchCategories(params),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -31,7 +35,7 @@ export function useCreateCategory() {
   return useMutation({
     mutationFn: (input: CreateCategoryInput) => CreateCategory(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
+      Invalidate(queryClient, "category");
       toast.success("Category added");
     },
     meta: { errorTitle: "Couldn't add category" },
@@ -45,7 +49,7 @@ export function useUpdateCategory() {
     mutationFn: ({ id, input }: { id: string; input: UpdateCategoryInput }) =>
       UpdateCategory(id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
+      Invalidate(queryClient, "category");
       toast.success("Category updated");
     },
     meta: { errorTitle: "Couldn't save category" },
@@ -58,7 +62,7 @@ export function useDeactivateCategory() {
   return useMutation({
     mutationFn: (id: string) => DeactivateCategory(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
+      Invalidate(queryClient, "category");
       toast.success("Category deactivated");
     },
     meta: { errorTitle: "Couldn't deactivate category" },

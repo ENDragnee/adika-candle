@@ -111,14 +111,12 @@ function AccountActions({ account }: { account: LoanAccountDTO }) {
           {dialog === "adjust" ? (
             <ManualAdjustmentForm
               accountId={account.id}
-              customerId={account.customerId}
               currentBalance={account.balance}
               onSuccess={() => setDialog(null)}
             />
           ) : (
             <RepaymentForm
               accountId={account.id}
-              customerId={account.customerId}
               currentBalance={account.balance}
               onSuccess={() => setDialog(null)}
             />

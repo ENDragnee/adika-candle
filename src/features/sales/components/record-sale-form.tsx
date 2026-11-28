@@ -16,13 +16,13 @@ import {
 } from "@/components/ui/select";
 import { CustomerSearch } from "@/features/customers/components/customer-search";
 import type { CustomerDTO } from "@/features/customers/validators/customer.schema";
-import { useProducts } from "@/features/products/hooks/use-products";
+import { useActiveProducts } from "@/features/products/hooks/use-products";
 import {
   ReadShortage,
   type ShortageInfo,
   ShortageNotice,
 } from "@/features/raw-materials/components/shortage-notice";
-import { useStockBalances } from "@/features/stock/hooks/use-stock";
+import { useStockBalance } from "@/features/stock/hooks/use-stock";
 import { useSaleUnitMode } from "@/lib/feature-flags/use-flags";
 import { FormatMoney } from "@/lib/format";
 import {
@@ -118,11 +118,8 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
   const mode = useSaleUnitMode();
   const showCartons = mode !== "PACKET";
   const showPackets = mode !== "CARTON";
-  const { data: productsResult, isLoading: productsLoading } = useProducts({
-    pageSize: MAX_PAGE_SIZE,
-  });
-  const activeProducts =
-    productsResult?.data.filter((product) => product.isActive) ?? [];
+  const { data: activeProducts = [], isLoading: productsLoading } =
+    useActiveProducts({ pageSize: MAX_PAGE_SIZE });
 
   const [productId, setProductId] = useState("");
   const [cartons, setCartons] = useState("");
@@ -135,10 +132,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
   const [shortage, setShortage] = useState<ShortageInfo | null>(null);
   const createSale = useCreateSale();
 
-  const { data: stockResult } = useStockBalances(
-    productId ? { productId } : {},
-  );
-  const stock = productId ? stockResult?.data[0] : undefined;
+  const { data: stock } = useStockBalance(productId);
   const product = activeProducts.find((item) => item.id === productId);
 
   // A hidden unit counts as zero, so switching modes can't send it.
@@ -457,11 +451,13 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
             shortage !== null
           }
         >
-          {createSale.isPending
-            ? "Recording…"
-            : total !== null
-              ? `Record sale · ${FormatMoney(total)}`
-              : "Record sale"}
+          {createSale.isPaused
+            ? "Waiting for connection…"
+            : createSale.isPending
+              ? "Recording…"
+              : total !== null
+                ? `Record sale · ${FormatMoney(total)}`
+                : "Record sale"}
         </Button>
       )}
     </form>

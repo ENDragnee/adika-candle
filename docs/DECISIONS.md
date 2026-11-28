@@ -12,6 +12,46 @@ undo.
 
 ---
 
+## 2026-11-28 — React Query caching
+
+Implements `docs/plans/react-query-caching.md` as approved.
+
+- **One key factory** (`src/lib/query-keys.ts`, `qk`). Every hook uses
+  it; the per-hook key constants are gone (nothing outside the hooks
+  used them). Lists and details now have their own `"list"` /
+  `"detail"` segment, so invalidating one product no longer matches
+  every list page by accident, and `["analytics", "manager-dashboard"]`
+  became `qk.analytics.dashboard`.
+- **The invalidation map is code** (`INVALIDATION_GROUPS` in
+  `src/lib/query-invalidation.ts`): a mutation names its group
+  (`Invalidate(queryClient, "sale")`) instead of listing keys.
+  `InvalidateLedgerQueries` is gone; accept stock, counts and material
+  deliveries now refresh only what they move rather than every ledger
+  group. Every group refreshes the activity log, which before only
+  updated on its own staleTime. `useCreateLoanTransaction` no longer
+  takes a `customerId` (the group covers every customer key).
+- **Freshness per data type** (`src/lib/query-defaults.ts`), applied
+  with `setQueryDefaults`. TanStack merges every matching prefix in
+  registration order, so broad prefixes are listed first and narrower
+  ones override them (`raw-materials` catalog → its balances → its
+  ledger). The bell and stock summary poll every minute and the
+  Dashboard every 5 minutes, only while the tab is visible. The old
+  global default (30 s, no focus refetch) stays as the fallback for any
+  key not in the table.
+- **`keepPreviousData`** on every paginated or filtered list. Not on a
+  query for one product or material (`productId` / `materialId`
+  filter): there a previous item's balance must never stand in for the
+  new one.
+- **`select`**: `useActiveProducts` (pickers), `useStockBalance` and
+  `useRawMaterialBalance` (one row), and the bell's alert keys. Selectors
+  are module-level functions so they only re-run when the data changes.
+  `useStockBalance` is also `enabled` only once a product is picked — the
+  Record Sale dialog used to fetch every balance before that.
+- **Offline**: queries and mutations use `networkMode: "online"` (set
+  explicitly) and pause instead of failing; Record Sale and Accept Stock
+  read "Waiting for connection…" while paused. Mutations never retry
+  (`retry: 0`): a retried POST could record a sale twice.
+
 ## 2026-11-28 — Low-stock alerts on every product and material
 
 Requested: an alert level on every product and raw material, with
@@ -122,9 +162,9 @@ negative wax balance" (2026-11-25), at the owner's request.
   toasts and hides the current alerts until they change.
 - The store uses `skipHydration` and rehydrates on mount, so the server
   render and the first client render agree (no unread-count mismatch).
-- **Caching plan** (staleTime/gcTime per data type, key factory,
-  invalidation map) is written up in `docs/plans/react-query-caching.md`
-  and awaits approval; no query options changed yet.
+- **Caching** (staleTime/gcTime per data type, key factory,
+  invalidation map) follows `docs/plans/react-query-caching.md` — see
+  "React Query caching" above.
 
 ## 2026-11-28 — Material views in Analytics → Production
 

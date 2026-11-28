@@ -42,6 +42,10 @@ import {
 } from "../validators/stock-alert.schema";
 import { useToastRecorder } from "./use-toast-recorder";
 
+// Stable empties, so effects keyed on them don't re-run every render.
+const NO_ALERTS: StockAlertDTO[] = [];
+const NO_KEYS: string[] = [];
+
 const TYPE_META: Record<
   NotificationType,
   { icon: Icon; tone: "critical" | "warning" | "info" | "good" }
@@ -128,12 +132,13 @@ export function NotificationBell({
   const canSeeAlerts = STOCK_ALERT_PERMISSIONS.some((permission) =>
     permissions.includes(permission),
   );
-  const { data: alerts = [] } = useStockAlerts(canSeeAlerts);
+  const { data } = useStockAlerts(canSeeAlerts);
+  const alerts = data?.alerts ?? NO_ALERTS;
+  const alertKeys = data?.keys ?? NO_KEYS;
   const inbox = useInbox(userId);
   const update = useNotificationStore((state) => state.update);
   const hrefs = useMemo(() => new Set(navHrefs), [navHrefs]);
 
-  const alertKeys = useMemo(() => alerts.map(AlertKey), [alerts]);
   const cleared = new Set(inbox.clearedAlerts);
   const read = new Set(inbox.readAlerts);
   const visibleAlerts = alerts.filter((alert) => !cleared.has(AlertKey(alert)));

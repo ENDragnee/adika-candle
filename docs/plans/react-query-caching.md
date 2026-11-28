@@ -1,9 +1,10 @@
-# React Query caching and freshness — plan (not implemented)
+# React Query caching and freshness — plan
 
-Status: **proposed 2026-11-28, awaiting owner approval.** No query options
-have changed yet. The error rules it builds on are in
-`src/lib/error-policy.ts` and `docs/DECISIONS.md` (2026-11-28, "Error
-notifications").
+Status: **approved and implemented 2026-11-28** (`src/lib/query-keys.ts`,
+`src/lib/query-invalidation.ts`, `src/lib/query-defaults.ts`). The
+optional Record Sale packaging pre-check in §5 is not built yet. The
+error rules it builds on are in `src/lib/error-policy.ts` and
+`docs/DECISIONS.md` (2026-11-28, "Error notifications").
 
 Today every query uses one default (`QueryProvider`): `staleTime` 30 s,
 `gcTime` 5 min (TanStack default), `refetchOnWindowFocus: false`, retry
