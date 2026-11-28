@@ -3,7 +3,13 @@ import {
   CategorySchema,
   ToCategoryDTO,
 } from "@/features/categories/validators/category.schema";
-import type { Category, Cost, Price, Product } from "@/generated/prisma/client";
+import type {
+  Category,
+  Cost,
+  Price,
+  Product,
+  RawMaterial,
+} from "@/generated/prisma/client";
 import { CartonsString, PerCarton } from "@/lib/carton-decimal";
 import { ListQuerySchema } from "@/lib/list-query";
 import { CARTON_SIZES } from "@/lib/packing";
@@ -30,6 +36,11 @@ export const ProductSchema = z.object({
   lowStockThresholdCartons: z.string().nullable(),
   // True once stock has ever moved — the carton size is then fixed.
   hasStockHistory: z.boolean(),
+  // The packet material it is sold in. Null only for a product made
+  // before packaging was tracked and not yet given one.
+  packetMaterial: z
+    .object({ id: z.string(), name: z.string(), isActive: z.boolean() })
+    .nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -38,10 +49,27 @@ export type ProductDTO = z.infer<typeof ProductSchema>;
 
 export const ProductListResponseSchema = z.array(ProductSchema);
 
+// Which packet a product is sold in: a new one of its own (the default —
+// named "<product> packet" unless a name is typed) or one another product
+// already uses.
+export const PacketChoiceSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("NEW"),
+    name: z.string().trim().max(120).optional(),
+  }),
+  z.object({
+    mode: z.literal("EXISTING"),
+    materialId: z.string().min(1, "Pick a packet"),
+  }),
+]);
+
+export type PacketChoice = z.infer<typeof PacketChoiceSchema>;
+
 export const CreateProductInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(160),
   categoryId: z.string().min(1, "Category is required"),
   cartonSize: CartonSizeSchema.default("NORMAL"),
+  packet: PacketChoiceSchema.default({ mode: "NEW" }),
 });
 
 export type CreateProductInput = z.input<typeof CreateProductInputSchema>;
@@ -57,6 +85,9 @@ export const UpdateProductInputSchema = z.object({
   lowStockThresholdCartons: z
     .union([z.coerce.number().positive().finite(), z.null()])
     .optional(),
+  // Moves the product to another packet. Past sales keep the packet they
+  // used (their SALE_USE rows point at it).
+  packet: PacketChoiceSchema.optional(),
 });
 
 export type UpdateProductInput = z.infer<typeof UpdateProductInputSchema>;
@@ -65,6 +96,7 @@ type ProductWithRelations = Product & {
   category: Category;
   prices: Pick<Price, "amountPerKg">[];
   costs: Pick<Cost, "amountPerKg">[];
+  packetMaterial: Pick<RawMaterial, "id" | "name" | "isActive"> | null;
   _count: { stockLedgerEntries: number };
 };
 
@@ -91,6 +123,7 @@ export function ToProductDTO(
       ? CartonsString(product.lowStockThresholdKg, size)
       : null,
     hasStockHistory: product._count.stockLedgerEntries > 0,
+    packetMaterial: product.packetMaterial,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
   };
@@ -110,6 +143,7 @@ export const ACTIVE_PRICE_INCLUDE = {
     take: 1,
     select: { amountPerKg: true },
   },
+  packetMaterial: { select: { id: true, name: true, isActive: true } },
   _count: { select: { stockLedgerEntries: true } },
 } as const;
 

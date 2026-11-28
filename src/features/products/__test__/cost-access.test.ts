@@ -32,6 +32,8 @@ const product = {
   // 100/kg price and 60/kg cost = 700 and 420 per 7 kg carton.
   prices: [{ amountPerKg: D(100) }],
   costs: [{ amountPerKg: D(60) }],
+  packetMaterialId: null,
+  packetMaterial: null,
   _count: { stockLedgerEntries: 0 },
 } as unknown as Parameters<typeof ToProductDTO>[0];
 

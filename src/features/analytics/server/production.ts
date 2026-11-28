@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, RawMaterialEntryType } from "@/generated/prisma/client";
 import {
   type CartonSize,
   KG_PER_CARTON,
@@ -20,7 +20,7 @@ import {
 // with direction implied by type, and a signed delta for ADJUSTMENT.
 export interface MaterialMovement {
   materialId: string;
-  type: "RECEIVED" | "CONSUMED" | "ADJUSTMENT";
+  type: RawMaterialEntryType;
   quantityKg: Prisma.Decimal;
   createdAt: Date;
 }
@@ -35,6 +35,9 @@ export interface StockMovement {
 export function MaterialDelta(entry: MaterialMovement): Prisma.Decimal {
   if (entry.type === "RECEIVED") return entry.quantityKg;
   if (entry.type === "CONSUMED") return entry.quantityKg.negated();
+  if (entry.type === "SALE_USE" || entry.type === "SALE_RESTORE") {
+    return entry.quantityKg.negated();
+  }
   return entry.quantityKg;
 }
 
@@ -315,8 +318,10 @@ export async function BuildProductionReport(
 
   const [materials, products, materialEntries, stockEntries] =
     await Promise.all([
+      // Production draws on general materials (kg) only; packaging is
+      // used by sales and reads on the Materials page instead.
       prisma.rawMaterial.findMany({
-        where: { isActive: true },
+        where: { isActive: true, kind: "GENERAL" },
         include: { balance: true },
         orderBy: { name: "asc" },
       }),
@@ -326,7 +331,7 @@ export async function BuildProductionReport(
         orderBy: { name: "asc" },
       }),
       prisma.rawMaterialLedgerEntry.findMany({
-        where: { createdAt: { gte: since } },
+        where: { createdAt: { gte: since }, material: { kind: "GENERAL" } },
       }),
       prisma.stockLedgerEntry.findMany({
         where: { createdAt: { gte: since } },

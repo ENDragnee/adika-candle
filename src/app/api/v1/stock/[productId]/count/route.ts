@@ -22,7 +22,7 @@ export const POST = CreateApiRoute<ProductStockCountInput, Params>({
     return {
       type: "stock",
       action: "stock.count",
-      message: `Recorded a stock count of ${body.countedCartons} ctn for ${name} (${Number(result.quantityCartons) >= 0 ? "+" : ""}${result.quantityCartons} ctn)`,
+      message: `Recorded a stock count of ${body.countedCartons} crt for ${name} (${Number(result.quantityCartons) >= 0 ? "+" : ""}${result.quantityCartons} crt)`,
       severity: "WARN",
       entityType: "product",
       entityId: params?.productId,

@@ -57,6 +57,7 @@ import { cn } from "@/lib/utils";
 import { useProduct, useUpdateProduct } from "../hooks/use-products";
 import { CostHistory } from "./cost-history";
 import { PriceHistory } from "./price-history";
+import { ProductPackaging } from "./product-packaging";
 import { SetCostForm } from "./set-cost-form";
 import { SetPriceForm } from "./set-price-form";
 
@@ -219,115 +220,118 @@ function ProductOverview({
   };
 
   return (
-    <dl className="flex max-w-sm flex-col gap-2">
-      <div className="flex justify-between border-b border-border pb-2">
-        <dt className="text-sm text-muted-foreground">Name</dt>
-        <dd className="text-sm font-medium">{product.name}</dd>
-      </div>
-      <div className="flex justify-between border-b border-border pb-2">
-        <dt className="text-sm text-muted-foreground">SKU</dt>
-        <dd className="text-sm font-medium">{product.sku}</dd>
-      </div>
-      <div className="flex justify-between border-b border-border pb-2">
-        <dt className="text-sm text-muted-foreground">Category</dt>
-        <dd className="text-sm font-medium">{product.category.name}</dd>
-      </div>
-      <div className="flex justify-between border-b border-border pb-2">
-        <dt className="text-sm text-muted-foreground">Carton size</dt>
-        <dd className="text-sm font-medium">
-          {CARTON_SIZE_META[product.cartonSize].label} ·{" "}
-          {CARTON_SIZE_META[product.cartonSize].description}
-        </dd>
-      </div>
-      <div className="flex justify-between border-b border-border pb-2">
-        <dt className="text-sm text-muted-foreground">
-          Current price / carton
-        </dt>
-        <dd className="text-sm font-medium">
-          {FormatMoney(product.currentPrice)}
-        </dd>
-      </div>
-      <div className="flex justify-between border-b border-border pb-2">
-        <dt className="text-sm text-muted-foreground">
-          Low-stock alert threshold
-        </dt>
-        <dd className="text-sm font-medium">
-          {product.lowStockThresholdCartons
-            ? FormatPacking(product.lowStockThresholdCartons)
-            : "Not set"}
-        </dd>
-      </div>
-      <div className="flex justify-between pb-2">
-        <dt className="text-sm text-muted-foreground">Status</dt>
-        <dd className="text-sm font-medium">
-          {product.isActive ? "Active" : "Inactive"}
-        </dd>
-      </div>
-      {canManage && (
-        <div className="flex gap-2 pt-1">
-          <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-            <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setIsEditOpen(true)}
-              >
-                Edit
-              </Button>
-              {product.isActive ? (
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => setIsConfirmOpen(true)}
-                  disabled={updateProduct.isPending}
-                >
-                  Deactivate
-                </Button>
-              ) : (
-                <Button
-                  loading={updateProduct.isPending}
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleActivate}
-                  disabled={updateProduct.isPending}
-                >
-                  Activate
-                </Button>
-              )}
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Deactivate product?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    &ldquo;{product.name}&rdquo; will no longer be available
-                    when accepting stock or recording sales.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleConfirmDeactivate}>
-                    Deactivate
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Edit product</DialogTitle>
-              </DialogHeader>
-              <EditProductForm
-                productId={productId}
-                name={product.name}
-                categoryId={product.categoryId}
-                cartonSize={product.cartonSize}
-                sizeLocked={product.hasStockHistory}
-                lowStockThresholdCartons={product.lowStockThresholdCartons}
-                onSuccess={() => setIsEditOpen(false)}
-              />
-            </DialogContent>
-          </Dialog>
+    <div className="flex flex-col items-start gap-6 lg:flex-row">
+      <dl className="flex w-full max-w-sm flex-col gap-2">
+        <div className="flex justify-between border-b border-border pb-2">
+          <dt className="text-sm text-muted-foreground">Name</dt>
+          <dd className="text-sm font-medium">{product.name}</dd>
         </div>
-      )}
-    </dl>
+        <div className="flex justify-between border-b border-border pb-2">
+          <dt className="text-sm text-muted-foreground">SKU</dt>
+          <dd className="text-sm font-medium">{product.sku}</dd>
+        </div>
+        <div className="flex justify-between border-b border-border pb-2">
+          <dt className="text-sm text-muted-foreground">Category</dt>
+          <dd className="text-sm font-medium">{product.category.name}</dd>
+        </div>
+        <div className="flex justify-between border-b border-border pb-2">
+          <dt className="text-sm text-muted-foreground">Carton size</dt>
+          <dd className="text-sm font-medium">
+            {CARTON_SIZE_META[product.cartonSize].label} ·{" "}
+            {CARTON_SIZE_META[product.cartonSize].description}
+          </dd>
+        </div>
+        <div className="flex justify-between border-b border-border pb-2">
+          <dt className="text-sm text-muted-foreground">
+            Current price / carton
+          </dt>
+          <dd className="text-sm font-medium">
+            {FormatMoney(product.currentPrice)}
+          </dd>
+        </div>
+        <div className="flex justify-between border-b border-border pb-2">
+          <dt className="text-sm text-muted-foreground">
+            Low-stock alert threshold
+          </dt>
+          <dd className="text-sm font-medium">
+            {product.lowStockThresholdCartons
+              ? FormatPacking(product.lowStockThresholdCartons)
+              : "Not set"}
+          </dd>
+        </div>
+        <div className="flex justify-between pb-2">
+          <dt className="text-sm text-muted-foreground">Status</dt>
+          <dd className="text-sm font-medium">
+            {product.isActive ? "Active" : "Inactive"}
+          </dd>
+        </div>
+        {canManage && (
+          <div className="flex gap-2 pt-1">
+            <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+              <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsEditOpen(true)}
+                >
+                  Edit
+                </Button>
+                {product.isActive ? (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => setIsConfirmOpen(true)}
+                    disabled={updateProduct.isPending}
+                  >
+                    Deactivate
+                  </Button>
+                ) : (
+                  <Button
+                    loading={updateProduct.isPending}
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleActivate}
+                    disabled={updateProduct.isPending}
+                  >
+                    Activate
+                  </Button>
+                )}
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Deactivate product?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      &ldquo;{product.name}&rdquo; will no longer be available
+                      when accepting stock or recording sales.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleConfirmDeactivate}>
+                      Deactivate
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Edit product</DialogTitle>
+                </DialogHeader>
+                <EditProductForm
+                  productId={productId}
+                  name={product.name}
+                  categoryId={product.categoryId}
+                  cartonSize={product.cartonSize}
+                  sizeLocked={product.hasStockHistory}
+                  lowStockThresholdCartons={product.lowStockThresholdCartons}
+                  onSuccess={() => setIsEditOpen(false)}
+                />
+              </DialogContent>
+            </Dialog>
+          </div>
+        )}
+      </dl>
+      <ProductPackaging product={product} canManage={canManage} />
+    </div>
   );
 }
 

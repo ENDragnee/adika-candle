@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { StockCountDialog } from "@/components/inventory/stock-count-dialog";
 import { usePageHeader } from "@/components/shell/use-page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { BalanceHistoryChart } from "@/features/analytics/components/balance-history-chart";
-import { FormatKg, FormatRelative } from "@/lib/format";
+import { FormatRelative } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import {
@@ -17,6 +18,7 @@ import {
   useRawMaterial,
   useRawMaterialBalances,
 } from "../hooks/use-raw-materials";
+import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
 import { MaterialLedger } from "./material-ledger";
 
 export function MaterialDetail({
@@ -54,6 +56,8 @@ export function MaterialDetail({
   }
 
   const quantity = Number(balance.quantityKg);
+  const kind = balance.kind;
+  const meta = MATERIAL_KIND_META[kind];
 
   return (
     <div className="flex flex-col gap-8">
@@ -68,7 +72,7 @@ export function MaterialDetail({
                   quantity < 0 && "text-destructive",
                 )}
               >
-                {FormatKg(balance.quantityKg)}
+                {FormatMaterialQuantity(balance.quantityKg, kind)}
               </span>
             </CardContent>
           </Card>
@@ -88,6 +92,11 @@ export function MaterialDetail({
         {canAdjust && (
           <StockCountDialog
             kind="kg"
+            unit={
+              kind === "GENERAL"
+                ? undefined
+                : { short: meta.unit, whole: meta.whole }
+            }
             itemName={balance.materialName}
             currentKg={balance.quantityKg}
             onSubmit={(input) => recordCount.mutateAsync(input)}
@@ -105,6 +114,38 @@ export function MaterialDetail({
         </p>
       )}
 
+      {kind === "CARTON" && (
+        <p className="text-sm text-muted-foreground">
+          Every product ships in this carton. Each whole carton sold uses one up
+          automatically.
+        </p>
+      )}
+      {kind === "PACKET" && (
+        <Section
+          title="Used by"
+          description="Products sold in this packet. Every sale of them uses it up automatically."
+        >
+          {balance.usedBy.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No product uses this packet any more.
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {balance.usedBy.map((product) => (
+                <li key={product.id}>
+                  <Link
+                    href={`/manager/products/${product.id}`}
+                    className="inline-flex rounded-md border px-2.5 py-1 text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    {product.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
+
       <Section
         title="Balance over time"
         description="On-hand balance after each recent movement."
@@ -117,7 +158,7 @@ export function MaterialDetail({
       </Section>
 
       <Section title="History" description="Newest first.">
-        <MaterialLedger materialId={materialId} />
+        <MaterialLedger materialId={materialId} kind={kind} />
       </Section>
     </div>
   );

@@ -1,8 +1,10 @@
+import { UsePackagingForSale } from "@/features/raw-materials/server/material-movements";
 import { Prisma } from "@/generated/prisma/client";
 import { CartonsFromKg, CartonsString } from "@/lib/carton-decimal";
 import { GetSaleUnitMode } from "@/lib/feature-flags/server";
 import { GenerateCode } from "@/lib/generate-code";
 import { ApplyLoanDelta, ApplyStockDelta } from "@/lib/ledger-balance";
+import { PackagingForSale } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/server/domain-error";
 import {
@@ -203,6 +205,16 @@ export async function RecordSale(input: CreateSaleInput, createdById: string) {
             saleId: sale.id,
             createdById,
           },
+        });
+
+        const packaging = PackagingForSale(input);
+        await UsePackagingForSale(tx, {
+          saleId: sale.id,
+          referenceCode,
+          cartons: packaging.cartons,
+          packets: packaging.packets,
+          packetMaterialId: product.packetMaterialId,
+          createdById,
         });
 
         if (input.paymentType === "LOAN") {

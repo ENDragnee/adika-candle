@@ -6,6 +6,7 @@ import {
   FormatSaleQuantity,
   FormatSaleUnits,
   KgToCartons,
+  PackagingForSale,
   PackingToCartons,
   SplitPacking,
 } from "../packing";
@@ -26,18 +27,18 @@ describe("packing", () => {
       packets: 15,
       pieces: 3,
     });
-    expect(FormatPackingBreakdown(cartons)).toBe("12 ctn · 15 pkt · 3 pcs");
+    expect(FormatPackingBreakdown(cartons)).toBe("12 crt · 15 pkt · 3 pcs");
   });
 
   it("keeps a negative balance readable", () => {
-    expect(FormatPackingBreakdown(-2.5)).toBe("−2 ctn · 15 pkt");
-    expect(FormatPackingBreakdown(0)).toBe("0 ctn");
+    expect(FormatPackingBreakdown(-2.5)).toBe("−2 crt · 15 pkt");
+    expect(FormatPackingBreakdown(0)).toBe("0 crt");
   });
 
   it("converts to packets and pieces", () => {
     expect(FormatPacking(2, "PACKET")).toBe("60 pkt");
     expect(FormatPacking(2, "PIECE")).toBe("480 pcs");
-    expect(FormatPacking(1.5, "CARTON", { signed: true })).toBe("+1.5 ctn");
+    expect(FormatPacking(1.5, "CARTON", { signed: true })).toBe("+1.5 crt");
   });
 
   it("adds counted packets and pieces back up to cartons", () => {
@@ -55,13 +56,40 @@ describe("sale quantities", () => {
   });
 
   it("reads packet sales as cartons + packets otherwise", () => {
-    expect(FormatSaleQuantity(packetSale, "BOTH")).toBe("1 ctn · 15 pkt");
-    expect(FormatSaleQuantity(packetSale, "CARTON")).toBe("1 ctn · 15 pkt");
+    expect(FormatSaleQuantity(packetSale, "BOTH")).toBe("1 crt · 15 pkt");
+    expect(FormatSaleQuantity(packetSale, "CARTON")).toBe("1 crt · 15 pkt");
   });
 
   it("keeps carton sales as they were recorded in every mode", () => {
-    expect(FormatSaleQuantity(cartonSale, "CARTON")).toBe("2.5 ctn");
-    expect(FormatSaleQuantity(cartonSale, "PACKET")).toBe("2.5 ctn");
-    expect(FormatSaleQuantity(cartonSale, "BOTH")).toBe("2.5 ctn");
+    expect(FormatSaleQuantity(cartonSale, "CARTON")).toBe("2.5 crt");
+    expect(FormatSaleQuantity(cartonSale, "PACKET")).toBe("2.5 crt");
+    expect(FormatSaleQuantity(cartonSale, "BOTH")).toBe("2.5 crt");
+  });
+});
+
+describe("PackagingForSale", () => {
+  it("uses a carton and its 30 packets for each whole carton", () => {
+    expect(PackagingForSale({ cartons: 3, packets: 0 })).toEqual({
+      cartons: 3,
+      packets: 90,
+    });
+    expect(PackagingForSale({ cartons: 2, packets: 15 })).toEqual({
+      cartons: 2,
+      packets: 75,
+    });
+  });
+
+  it("uses only packets for loose packets", () => {
+    expect(PackagingForSale({ cartons: 0, packets: 15 })).toEqual({
+      cartons: 0,
+      packets: 15,
+    });
+  });
+
+  it("treats a fractional carton as whole cartons plus loose packets", () => {
+    expect(PackagingForSale({ cartons: 2.5, packets: 0 })).toEqual({
+      cartons: 2,
+      packets: 75,
+    });
   });
 });

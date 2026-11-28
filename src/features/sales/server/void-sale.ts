@@ -1,3 +1,4 @@
+import { ReversePackagingForSale } from "@/features/raw-materials/server/material-movements";
 import { AssertPeriodOpen } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { ApplyLoanDelta, ApplyStockDelta } from "@/lib/ledger-balance";
@@ -9,6 +10,7 @@ import { WITH_SALE_RELATIONS_INCLUDE } from "../validators/sale.schema";
 // trail with voidedAt/voidedById/voidReason set, and its effects are
 // reversed by new ledger entries in the same transaction —
 //   - stock: a SALE_VOID entry returning the sold kg,
+//   - packaging: a SALE_VOID entry returning each carton/packet it used,
 //   - loans: a SALE_VOID transaction undoing whatever the sale posted
 //     (SALE_ON_CREDIT and/or ADVANCE_REDEEMED; both raised the balance).
 // Every analytics query filters `voidedAt: null`. To correct a sale,
@@ -66,6 +68,12 @@ export async function VoidSale(
         saleId,
         createdById: voidedById,
       },
+    });
+    await ReversePackagingForSale(tx, {
+      saleId,
+      type: "SALE_VOID",
+      note,
+      createdById: voidedById,
     });
 
     const posted = sale.loanTransactions

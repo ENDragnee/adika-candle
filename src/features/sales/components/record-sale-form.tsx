@@ -24,6 +24,7 @@ import {
   FormatSaleQuantity,
   FormatSaleUnits,
   PACKETS_PER_CARTON,
+  PackagingForSale,
 } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,21 @@ function IsUnitNotAllowed(error: unknown): boolean {
     (error.response?.data as { code?: string } | undefined)?.code ===
       "UNIT_NOT_ALLOWED"
   );
+}
+
+// "2 crt · 75 pkt (Marel packet)" — what the server's UsePackagingForSale
+// will take off the materials. A product with no packet uses none.
+function PackagingLabel(
+  packaging: { cartons: number; packets: number },
+  packetName: string | null,
+): string {
+  const parts = [
+    packaging.cartons > 0 && `${packaging.cartons} crt`,
+    packaging.packets > 0 &&
+      packetName &&
+      `${packaging.packets} pkt (${packetName})`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "—";
 }
 
 function SummaryRow({
@@ -331,6 +347,13 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
                 inputUnitName: packetCount > 0 ? "PACKET" : "CARTON",
               },
               mode,
+            )}
+          />
+          <SummaryRow
+            label="Packaging used"
+            value={PackagingLabel(
+              PackagingForSale({ cartons: cartonCount, packets: packetCount }),
+              product.packetMaterial?.name ?? null,
             )}
           />
           <SummaryRow label="Price" value={priceLabel} />

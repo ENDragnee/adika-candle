@@ -8,80 +8,109 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatDateTime, FormatKg, FormatSignedKg } from "@/lib/format";
+import { FormatDateTime } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { usePagination } from "@/lib/use-pagination";
 import { useMaterialLedger } from "../hooks/use-material-activity";
 import { MATERIAL_ENTRY_META, MaterialEntryDelta } from "../labels";
+import {
+  FormatMaterialQuantity,
+  MATERIAL_KIND_META,
+  type RawMaterialKind,
+} from "../material-units";
 import { FetchMaterialLedger } from "../services/raw-material.service";
 import type { RawMaterialLedgerEntryDTO } from "../validators/raw-material.schema";
 
-const columns: DataTableColumn<RawMaterialLedgerEntryDTO>[] = [
-  {
-    key: "date",
-    header: "Date",
-    cell: (entry) => FormatDateTime(entry.createdAt),
-  },
-  {
-    key: "type",
-    header: "What happened",
-    cell: (entry) => (
-      <ToneBadge tone={MATERIAL_ENTRY_META[entry.type].tone}>
-        {MATERIAL_ENTRY_META[entry.type].label}
-      </ToneBadge>
-    ),
-  },
-  {
-    key: "change",
-    header: "Change",
-    cell: (entry) => (
-      <span className="font-medium tabular-nums">
-        {FormatSignedKg(MaterialEntryDelta(entry.type, entry.quantityKg))}
-      </span>
-    ),
-    className: "text-right",
-  },
-  {
-    key: "balance",
-    header: "Balance after",
-    cell: (entry) => FormatKg(entry.balanceAfterKg),
-    className: "text-right tabular-nums",
-  },
-  {
-    key: "note",
-    header: "Note",
-    cell: (entry) => entry.note ?? "—",
-    className: "max-w-72 whitespace-normal text-muted-foreground",
-  },
-  {
-    key: "by",
-    header: "By",
-    cell: (entry) => entry.createdByName ?? "—",
-    className: "text-muted-foreground",
-  },
-];
+function BuildColumns(
+  kind: RawMaterialKind,
+): DataTableColumn<RawMaterialLedgerEntryDTO>[] {
+  return [
+    {
+      key: "date",
+      header: "Date",
+      cell: (entry) => FormatDateTime(entry.createdAt),
+    },
+    {
+      key: "type",
+      header: "What happened",
+      cell: (entry) => (
+        <ToneBadge tone={MATERIAL_ENTRY_META[entry.type].tone}>
+          {MATERIAL_ENTRY_META[entry.type].label}
+        </ToneBadge>
+      ),
+    },
+    {
+      key: "change",
+      header: "Change",
+      cell: (entry) => (
+        <span className="font-medium tabular-nums">
+          {FormatMaterialQuantity(
+            MaterialEntryDelta(entry.type, entry.quantityKg),
+            kind,
+            { signed: true },
+          )}
+        </span>
+      ),
+      className: "text-right",
+    },
+    {
+      key: "balance",
+      header: "Balance after",
+      cell: (entry) => FormatMaterialQuantity(entry.balanceAfterKg, kind),
+      className: "text-right tabular-nums",
+    },
+    {
+      key: "note",
+      header: "Note",
+      cell: (entry) => entry.note ?? "—",
+      className: "max-w-72 whitespace-normal text-muted-foreground",
+    },
+    {
+      key: "by",
+      header: "By",
+      cell: (entry) => entry.createdByName ?? "—",
+      className: "text-muted-foreground",
+    },
+  ];
+}
 
-const exportColumns: ExportColumn<RawMaterialLedgerEntryDTO>[] = [
-  { header: "Date", value: (entry) => FormatDateTime(entry.createdAt) },
-  {
-    header: "What happened",
-    value: (entry) => MATERIAL_ENTRY_META[entry.type].label,
-  },
-  {
-    header: "Change (kg)",
-    value: (entry) => String(MaterialEntryDelta(entry.type, entry.quantityKg)),
-  },
-  { header: "Balance after (kg)", value: (entry) => entry.balanceAfterKg },
-  { header: "Note", value: (entry) => entry.note ?? "" },
-  { header: "By", value: (entry) => entry.createdByName ?? "" },
-];
+function BuildExportColumns(
+  kind: RawMaterialKind,
+): ExportColumn<RawMaterialLedgerEntryDTO>[] {
+  const unit = MATERIAL_KIND_META[kind].unit;
+  return [
+    { header: "Date", value: (entry) => FormatDateTime(entry.createdAt) },
+    {
+      header: "What happened",
+      value: (entry) => MATERIAL_ENTRY_META[entry.type].label,
+    },
+    {
+      header: `Change (${unit})`,
+      value: (entry) =>
+        String(MaterialEntryDelta(entry.type, entry.quantityKg)),
+    },
+    {
+      header: `Balance after (${unit})`,
+      value: (entry) => entry.balanceAfterKg,
+    },
+    { header: "Note", value: (entry) => entry.note ?? "" },
+    { header: "By", value: (entry) => entry.createdByName ?? "" },
+  ];
+}
 
-export function MaterialLedger({ materialId }: { materialId: string }) {
+export function MaterialLedger({
+  materialId,
+  kind,
+}: {
+  materialId: string;
+  kind: RawMaterialKind;
+}) {
   const pager = usePagination();
   const { data: result, isLoading } = useMaterialLedger(
     materialId,
     pager.params,
   );
+  const columns = BuildColumns(kind);
 
   if (isLoading) {
     return <TableSkeleton columns={columns.length} />;
@@ -93,7 +122,7 @@ export function MaterialLedger({ materialId }: { materialId: string }) {
         <ExportMenu
           filename="material-ledger"
           title="Raw material ledger"
-          columns={exportColumns}
+          columns={BuildExportColumns(kind)}
           rows={() =>
             FetchMaterialLedger(materialId, { pageSize: MAX_PAGE_SIZE }).then(
               (result) => result.data,

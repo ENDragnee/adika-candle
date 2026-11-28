@@ -30,6 +30,7 @@ export const GET = CreateApiRoute<PaginationQuery, Params>({
       prisma.rawMaterialLedgerEntry.findMany({
         where,
         orderBy: { createdAt: "desc" },
+        include: { sale: { select: { referenceCode: true } } },
         ...ToSkipTake(query),
       }),
       prisma.rawMaterialLedgerEntry.count({ where }),

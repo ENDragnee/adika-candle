@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   CreateRawMaterialInputSchema,
+  MATERIAL_USED_BY_INCLUDE,
+  RawMaterialListQuerySchema,
   RawMaterialSchema,
   ToRawMaterialDTO,
 } from "@/features/raw-materials/validators/raw-material.schema";
@@ -16,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 
 export const GET = CreateApiRoute({
   moduleName: "raw-materials",
-  schema: PaginationQuerySchema,
+  schema: RawMaterialListQuerySchema.extend(PaginationQuerySchema.shape),
   // Inventory Manager needs to read the catalog too, to populate the
   // material picker on "Record activity" — read-only for them, full CRUD
   // for Manager. Mirrors the loans-transactions route's multi-permission
@@ -27,12 +29,15 @@ export const GET = CreateApiRoute({
   },
   responseSchema: PaginatedResponseSchema(RawMaterialSchema),
   handler: async (query) => {
+    const where = query.kind === "ALL" ? {} : { kind: query.kind };
     const [materials, total] = await Promise.all([
       prisma.rawMaterial.findMany({
+        where,
         orderBy: { name: "asc" },
+        include: MATERIAL_USED_BY_INCLUDE,
         ...ToSkipTake(query),
       }),
-      prisma.rawMaterial.count(),
+      prisma.rawMaterial.count({ where }),
     ]);
     return {
       data: materials.map(ToRawMaterialDTO),
@@ -56,7 +61,10 @@ export const POST = CreateApiRoute({
   }),
   handler: async (body) => {
     try {
-      const material = await prisma.rawMaterial.create({ data: body });
+      const material = await prisma.rawMaterial.create({
+        data: body,
+        include: MATERIAL_USED_BY_INCLUDE,
+      });
       return ToRawMaterialDTO(material);
     } catch (err) {
       if (

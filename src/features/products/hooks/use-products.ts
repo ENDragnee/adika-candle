@@ -41,6 +41,8 @@ export function useCreateProduct() {
     mutationFn: (input: CreateProductInput) => CreateProduct(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
+      // Creating or renaming a product makes or renames its packet.
+      queryClient.invalidateQueries({ queryKey: ["raw-materials"] });
       toast.success("Product added");
     },
     meta: { errorTitle: "Couldn't add product" },
@@ -54,6 +56,8 @@ export function useUpdateProduct(id: string) {
     mutationFn: (input: UpdateProductInput) => UpdateProduct(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
+      // Creating or renaming a product makes or renames its packet.
+      queryClient.invalidateQueries({ queryKey: ["raw-materials"] });
       queryClient.invalidateQueries({ queryKey: productQueryKey(id) });
       toast.success("Product updated");
     },

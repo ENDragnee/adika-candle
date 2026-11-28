@@ -218,7 +218,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       "Finished goods inventory uses a cached balance (StockBalance) paired with an append-only ledger (StockLedgerEntry). When factory workers finish candle batches, the inventory manager accepts them in cartons. Each product is Normal (7 kg of wax per carton) or Plus (8.5 kg per carton); accepting stock takes that much wax off the wax balance automatically. Physical stock counts (in cartons, packets and pieces) write signed ADJUSTMENT entries rather than overriding tables, ensuring full traceability.",
     keyRules: [
       "Cartons in: production is accepted in cartons only.",
-      "Remaining shown three ways: e.g. '12 ctn · 15 pkt · 3 pcs' (1 carton = 30 packets, 1 packet = 8 pieces).",
+      "Remaining shown three ways: e.g. '12 crt · 15 pkt · 3 pcs' (1 carton = 30 packets, 1 packet = 8 pieces).",
       "Automatic wax use: accepting N cartons consumes N × 7 kg (Normal) or N × 8.5 kg (Plus) of wax.",
       "Statuses: IN_STOCK (> alert level), LOW_STOCK (<= alert level), OUT_OF_STOCK (= 0), NEGATIVE (< 0), and NOT_TRACKED.",
       "Physical Audits: counts record signed differences (e.g. -2 cartons) with operator notes.",
@@ -274,6 +274,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       "Fixed rule: 200 Normal cartons = 1,400 kg of wax; 100 Plus cartons = 850 kg.",
       "Wax counts: a count that finds less wax than recorded means wax went into something other than recorded cartons.",
       "Under-production: Analytics → Production compares wax used against wax the produced cartons need, by day, week or month.",
+      "Packaging: cartons (crt, one shared by every product) and each product's packet (pkt) are materials too. Sales use them up automatically — 1 crt + 30 pkt per whole carton sold, 1 pkt per loose packet — and voiding a sale gives them back.",
     ],
     stepByStep: [
       {

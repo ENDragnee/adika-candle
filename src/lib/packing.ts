@@ -33,6 +33,31 @@ export const CARTON_SIZE_META: Record<
 // The raw material production draws from (matched case-insensitively).
 export const WAX_MATERIAL_NAME = "Wax";
 
+// The one carton material every product shares (kind CARTON).
+export const CARTON_MATERIAL_NAME = "Carton";
+
+// The packet material a new product gets unless it reuses one.
+export function DefaultPacketName(productName: string): string {
+  return `${productName.trim()} packet`;
+}
+
+// Packaging one sale uses up. Every whole carton sold takes its carton
+// and the 30 packets inside it; loose packets take only their packets —
+// the carton they came out of is not counted. A fractional carton sale
+// (2.5 crt) is 2 whole cartons plus 15 loose packets.
+export function PackagingForSale(quantity: {
+  cartons: number;
+  packets: number;
+}): { cartons: number; packets: number } {
+  const totalPackets = Math.round(
+    quantity.cartons * PACKETS_PER_CARTON + quantity.packets,
+  );
+  return {
+    cartons: Math.floor(quantity.cartons),
+    packets: totalPackets,
+  };
+}
+
 export const PACKING_UNITS = ["CARTON", "PACKET", "PIECE"] as const;
 export type PackingUnit = (typeof PACKING_UNITS)[number];
 
@@ -40,7 +65,7 @@ export const PACKING_UNIT_META: Record<
   PackingUnit,
   { label: string; short: string; perCarton: number }
 > = {
-  CARTON: { label: "Cartons", short: "ctn", perCarton: 1 },
+  CARTON: { label: "Cartons", short: "crt", perCarton: 1 },
   PACKET: { label: "Packets", short: "pkt", perCarton: PACKETS_PER_CARTON },
   PIECE: { label: "Pieces", short: "pcs", perCarton: PIECES_PER_CARTON },
 };
@@ -70,7 +95,7 @@ const quantityFormatter = new Intl.NumberFormat(BUSINESS_LOCALE, {
   maximumFractionDigits: 2,
 });
 
-// "12.5 ctn", "375 pkt", "3,000 pcs". Pieces are whole by definition.
+// "12.5 crt", "375 pkt", "3,000 pcs". Pieces are whole by definition.
 export function FormatPacking(
   cartons: NumericInput,
   unit: PackingUnit = "CARTON",
@@ -87,7 +112,7 @@ export function FormatPacking(
 
 // Whole cartons + leftover packets + leftover pieces, rounded to the
 // nearest piece. Sign is kept separately so a negative balance reads
-// "−2 ctn 5 pkt", not "−2 ctn −5 pkt".
+// "−2 crt 5 pkt", not "−2 crt −5 pkt".
 export function SplitPacking(cartons: number) {
   const totalPieces = Math.round(Math.abs(cartons) * PIECES_PER_CARTON);
   return {
@@ -98,18 +123,18 @@ export function SplitPacking(cartons: number) {
   };
 }
 
-// "12 ctn · 15 pkt · 3 pcs" — the remaining-stock reading. Zero parts are
-// dropped except when everything is zero ("0 ctn").
+// "12 crt · 15 pkt · 3 pcs" — the remaining-stock reading. Zero parts are
+// dropped except when everything is zero ("0 crt").
 export function FormatPackingBreakdown(cartons: NumericInput): string {
   const number = ToNumber(cartons);
   if (number === null) return "—";
   const split = SplitPacking(number);
   const parts = [
-    split.cartons > 0 && `${quantityFormatter.format(split.cartons)} ctn`,
+    split.cartons > 0 && `${quantityFormatter.format(split.cartons)} crt`,
     split.packets > 0 && `${split.packets} pkt`,
     split.pieces > 0 && `${split.pieces} pcs`,
   ].filter(Boolean);
-  const text = parts.length > 0 ? parts.join(" · ") : "0 ctn";
+  const text = parts.length > 0 ? parts.join(" · ") : "0 crt";
   return split.negative ? `−${text}` : text;
 }
 
@@ -128,7 +153,7 @@ export function PackingToCartons(parts: {
 
 // A quantity in the unit sales are entered in: packets when the mode is
 // packets only ("45 pkt"), otherwise cartons with leftover packets
-// ("1 ctn · 15 pkt").
+// ("1 crt · 15 pkt").
 export function FormatSaleUnits(
   cartons: NumericInput,
   mode: SaleUnitMode,
@@ -140,7 +165,7 @@ export function FormatSaleUnits(
 
 // How much one sale was, from its own snapshot rather than today's mode,
 // so a sale reads the same after the Admin switches units. Carton sales
-// stay "3 ctn" (even fractional ones); packet or mixed sales follow
+// stay "3 crt" (even fractional ones); packet or mixed sales follow
 // FormatSaleUnits.
 export function FormatSaleQuantity(
   sale: { cartons: NumericInput; inputUnitName: string },

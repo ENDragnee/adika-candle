@@ -1,5 +1,7 @@
+import { FindCartonMaterial } from "@/features/raw-materials/server/material-movements";
 import { auth } from "@/lib/auth";
 import { GenerateCode } from "@/lib/generate-code";
+import { DefaultPacketName } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { ROLES } from "@/lib/redirector";
 
@@ -144,21 +146,22 @@ async function seedRoles(allPermissionNames: string[]) {
 // ---------------------------------------------------------------------------
 
 // Production inputs, tracked in kg. "Kir" is the candle yarn (wick).
+// Packaging (cartons, packets) is seeded by seedPackaging.
 const RAW_MATERIALS = ["Wax", "Kir (yarn)"];
 
 const CANDLE_CATEGORY = "Candles";
 
-// The factory's candle lines and their carton size (Plus cartons are
+// The factory's candle lines and their carton size (only Plus cartons are
 // 8.5 kg, the rest 7 kg). No prices or costs are seeded — those are set
 // per product by a Manager (pricing is variable over time).
 const CANDLE_PRODUCTS: { name: string; cartonSize: "NORMAL" | "PLUS" }[] = [
-  { name: "No. 6", cartonSize: "NORMAL" },
-  { name: "Maral No. 7", cartonSize: "NORMAL" },
-  { name: "Plus No. 8", cartonSize: "PLUS" },
-  { name: "Small", cartonSize: "NORMAL" },
-  { name: "Medium", cartonSize: "NORMAL" },
-  { name: "Big", cartonSize: "NORMAL" },
+  { name: "Marel", cartonSize: "NORMAL" },
   { name: "Color", cartonSize: "NORMAL" },
+  { name: "Big", cartonSize: "NORMAL" },
+  { name: "Medium", cartonSize: "NORMAL" },
+  { name: "Small", cartonSize: "NORMAL" },
+  { name: "Ashu", cartonSize: "NORMAL" },
+  { name: "Plus", cartonSize: "PLUS" },
 ];
 
 // The factory's standing customers (they can buy on account or pay in
@@ -227,6 +230,37 @@ async function seedCandleCatalog() {
   }
 }
 
+// Packaging (docs/DECISIONS.md): the one shared Carton material, and a
+// packet of its own for every product made before packets were tracked.
+// New products get theirs when they are created.
+async function seedPackaging() {
+  await FindCartonMaterial(prisma);
+
+  const unpacked = await prisma.product.findMany({
+    where: { packetMaterialId: null },
+    orderBy: { name: "asc" },
+  });
+  for (const product of unpacked) {
+    const name = DefaultPacketName(product.name);
+    const existing = await prisma.rawMaterial.findFirst({
+      where: { name: { equals: name, mode: "insensitive" } },
+    });
+    if (existing && existing.kind !== "PACKET") {
+      console.warn(
+        `Skipped a packet for ${product.name}: "${existing.name}" is already a non-packet material. Set one from the product page.`,
+      );
+      continue;
+    }
+    const packet =
+      existing ??
+      (await prisma.rawMaterial.create({ data: { name, kind: "PACKET" } }));
+    await prisma.product.update({
+      where: { id: product.id },
+      data: { packetMaterialId: packet.id },
+    });
+  }
+}
+
 async function ensureDevUser({
   email,
   username,
@@ -289,6 +323,7 @@ async function main() {
   await seedRawMaterials();
   await seedCustomers();
   await seedCandleCatalog();
+  await seedPackaging();
 
   // One Admin, one Manager and one Inventory Manager account. The defaults
   // are dev credentials; set SEED_ADMIN_* / SEED_MANAGER_* /

@@ -47,8 +47,8 @@ function Report(input: {
 
 describe("ComputeProductionReport", () => {
   it("keeps opening + in − out ± adjustments = closing with adjustments present", () => {
-    // Normal cartons are 7 kg. Balance now 49 kg (7 ctn) = 0 + accept 10
-    // ctn − sale 2 ctn − adjustment 1 ctn.
+    // Normal cartons are 7 kg. Balance now 49 kg (7 crt) = 0 + accept 10
+    // crt − sale 2 crt − adjustment 1 crt.
     const report = Report({
       productBalance: 49,
       stockEntries: [

@@ -237,7 +237,7 @@ export function LegendContent() {
             <strong className="text-foreground">cartons</strong> only. One
             carton holds 30 packets; one packet holds 8 pieces (240 pieces per
             carton). Remaining stock is shown split into all three, e.g.{" "}
-            <code>12 ctn · 15 pkt · 3 pcs</code>, and reports can switch between
+            <code>12 crt · 15 pkt · 3 pcs</code>, and reports can switch between
             cartons, packets and pieces.
           </p>
           <p>

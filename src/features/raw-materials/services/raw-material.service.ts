@@ -1,6 +1,7 @@
 import { axiosInstance } from "@/lib/axios";
 import type { Paginated, PaginationParams } from "@/lib/pagination";
 import type { StockCountInput } from "@/lib/schemas/stock-count.schema";
+import type { RawMaterialKind } from "../material-units";
 import type {
   CreateRawMaterialInput,
   RawMaterialBalanceDTO,
@@ -11,11 +12,15 @@ import type {
   UpdateRawMaterialInput,
 } from "../validators/raw-material.schema";
 
+export type RawMaterialsQueryParams = PaginationParams & {
+  kind?: RawMaterialKind;
+};
+
 export type RawMaterialBalancesQueryParams = RawMaterialBalanceQuery &
   PaginationParams;
 
 export async function FetchRawMaterials(
-  params: PaginationParams = {},
+  params: RawMaterialsQueryParams = {},
 ): Promise<Paginated<RawMaterialDTO>> {
   const { data } = await axiosInstance.get<Paginated<RawMaterialDTO>>(
     "/api/v1/raw-materials",

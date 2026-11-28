@@ -1,6 +1,6 @@
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type RawMaterialKind } from "@/generated/prisma/client";
 import { ApplyMaterialDelta } from "@/lib/ledger-balance";
-import { WAX_MATERIAL_NAME } from "@/lib/packing";
+import { CARTON_MATERIAL_NAME, WAX_MATERIAL_NAME } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/server/domain-error";
 
@@ -56,9 +56,157 @@ export async function ConsumeWaxForProduction(
   });
 }
 
+// The one carton material every product shares. Found by kind; a
+// material already named "Carton" is taken over as the carton (so a
+// hand-made catalog row isn't duplicated); created on first use otherwise,
+// like Wax.
+export async function FindCartonMaterial(tx: Tx | typeof prisma) {
+  const existing = await tx.rawMaterial.findFirst({
+    where: { kind: "CARTON" },
+    orderBy: { createdAt: "asc" },
+  });
+  if (existing) return existing;
+  const named = await tx.rawMaterial.findFirst({
+    where: { name: { equals: CARTON_MATERIAL_NAME, mode: "insensitive" } },
+  });
+  if (named) {
+    return tx.rawMaterial.update({
+      where: { id: named.id },
+      data: { kind: "CARTON" },
+    });
+  }
+  return tx.rawMaterial.create({
+    data: { name: CARTON_MATERIAL_NAME, kind: "CARTON" },
+  });
+}
+
+// A new product's own packet material. A name already taken by a packet
+// is reused (two products typed with the same packet name share it); a
+// name taken by any other material is refused.
+export async function CreatePacketMaterial(tx: Tx, name: string) {
+  const existing = await tx.rawMaterial.findFirst({
+    where: { name: { equals: name, mode: "insensitive" } },
+  });
+  if (existing) {
+    if (existing.kind === "PACKET") return existing;
+    throw new DomainError(
+      `"${existing.name}" is already a raw material that isn't a packet — pick another packet name`,
+      409,
+      "PACKET_NAME_TAKEN",
+    );
+  }
+  return tx.rawMaterial.create({ data: { name, kind: "PACKET" } });
+}
+
+// An existing packet a product is being linked to.
+export async function FindPacketMaterial(tx: Tx | typeof prisma, id: string) {
+  const material = await tx.rawMaterial.findUnique({ where: { id } });
+  if (!material || material.kind !== "PACKET") {
+    throw new DomainError("Packet not found", 404, "NOT_FOUND");
+  }
+  if (!material.isActive) {
+    throw new DomainError("This packet is inactive", 400, "MATERIAL_INACTIVE");
+  }
+  return material;
+}
+
+// Written by RecordSale inside its own transaction: the cartons and
+// packets the sale took off the shelf (PackagingForSale). Like wax, a low
+// or negative packaging balance never blocks a sale — the balance goes
+// negative and a stock count corrects it.
+export async function UsePackagingForSale(
+  tx: Tx,
+  input: {
+    saleId: string;
+    referenceCode: string;
+    cartons: number;
+    packets: number;
+    packetMaterialId: string | null;
+    createdById: string;
+  },
+) {
+  const uses: { materialId: string; quantity: number }[] = [];
+  if (input.cartons > 0) {
+    const carton = await FindCartonMaterial(tx);
+    uses.push({ materialId: carton.id, quantity: input.cartons });
+  }
+  if (input.packets > 0 && input.packetMaterialId) {
+    uses.push({ materialId: input.packetMaterialId, quantity: input.packets });
+  }
+
+  for (const use of uses) {
+    const quantity = new Prisma.Decimal(use.quantity);
+    const balanceAfterKg = await ApplyMaterialDelta(
+      tx,
+      use.materialId,
+      quantity.negated(),
+    );
+    await tx.rawMaterialLedgerEntry.create({
+      data: {
+        materialId: use.materialId,
+        type: "SALE_USE",
+        quantityKg: quantity,
+        balanceAfterKg,
+        note: `Sale ${input.referenceCode}`,
+        saleId: input.saleId,
+        createdById: input.createdById,
+      },
+    });
+  }
+}
+
+// Undoes (SALE_VOID) or re-applies (SALE_RESTORE) the packaging a sale
+// used, from its own SALE_USE rows — so the materials it actually took
+// are returned, even if the product's packet has changed since.
+export async function ReversePackagingForSale(
+  tx: Tx,
+  input: {
+    saleId: string;
+    type: "SALE_VOID" | "SALE_RESTORE";
+    note: string;
+    createdById: string;
+  },
+) {
+  const uses = await tx.rawMaterialLedgerEntry.findMany({
+    where: { saleId: input.saleId, type: "SALE_USE" },
+    orderBy: { createdAt: "asc" },
+  });
+  for (const use of uses) {
+    const delta =
+      input.type === "SALE_VOID" ? use.quantityKg : use.quantityKg.negated();
+    const balanceAfterKg = await ApplyMaterialDelta(tx, use.materialId, delta);
+    await tx.rawMaterialLedgerEntry.create({
+      data: {
+        materialId: use.materialId,
+        type: input.type,
+        quantityKg: use.quantityKg,
+        balanceAfterKg,
+        note: input.note,
+        saleId: input.saleId,
+        createdById: input.createdById,
+      },
+    });
+  }
+}
+
+// Packaging is counted in whole pieces.
+function AssertWholeForKind(
+  material: { kind: RawMaterialKind },
+  quantity: number,
+) {
+  if (material.kind !== "GENERAL" && !Number.isInteger(quantity)) {
+    throw new DomainError(
+      `Count ${material.kind === "CARTON" ? "cartons" : "packets"} in whole numbers`,
+      400,
+      "WHOLE_NUMBER_REQUIRED",
+    );
+  }
+}
+
 // Raw material arriving at the factory. Consumption is never entered by
-// hand — it follows from accepted production (ConsumeWaxForProduction).
-// quantityKg is stored as a positive magnitude.
+// hand — it follows from accepted production (ConsumeWaxForProduction)
+// and from sales (UsePackagingForSale). quantityKg is stored as a
+// positive magnitude, in the material's unit (kg, or pieces).
 export async function RecordMaterialReceipt(input: {
   materialId: string;
   quantityKg: number;
@@ -73,6 +221,7 @@ export async function RecordMaterialReceipt(input: {
       "MATERIAL_INACTIVE",
     );
   }
+  AssertWholeForKind(material, input.quantityKg);
   const magnitude = new Prisma.Decimal(input.quantityKg);
   const delta = magnitude;
 
@@ -105,7 +254,8 @@ export async function RecordMaterialCount(input: {
   reason: string;
   createdById: string;
 }) {
-  await FindActiveMaterial(input.materialId);
+  const material = await FindActiveMaterial(input.materialId);
+  AssertWholeForKind(material, input.countedKg);
 
   return prisma.$transaction(async (tx) => {
     await tx.rawMaterialBalance.upsert({

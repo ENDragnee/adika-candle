@@ -21,6 +21,21 @@ export async function MaterialName(id: string | undefined): Promise<string> {
   return material?.name ?? id;
 }
 
+// Name plus kind, for messages that state a quantity in the material's
+// unit (kg, crt or pkt).
+export async function MaterialNameAndKind(id: string | undefined) {
+  const material = id
+    ? await prisma.rawMaterial.findUnique({
+        where: { id },
+        select: { name: true, kind: true },
+      })
+    : null;
+  return {
+    name: material?.name ?? id ?? "a raw material",
+    kind: material?.kind ?? ("GENERAL" as const),
+  };
+}
+
 export async function CustomerNameForAccount(
   accountId: string | undefined,
 ): Promise<{ id: string | undefined; name: string }> {

@@ -1,4 +1,5 @@
 import {
+  MATERIAL_USED_BY_INCLUDE,
   RawMaterialBalanceQuerySchema,
   RawMaterialBalanceSchema,
   ToRawMaterialBalanceDTO,
@@ -28,6 +29,7 @@ export const GET = CreateApiRoute({
   handler: async (query) => {
     const where: Prisma.RawMaterialWhereInput = {
       ...(query.materialId && { id: query.materialId }),
+      ...(query.kind && { kind: query.kind }),
       ...(query.search && {
         name: { contains: query.search, mode: "insensitive" },
       }),
@@ -40,7 +42,7 @@ export const GET = CreateApiRoute({
     const [materials, total] = await Promise.all([
       prisma.rawMaterial.findMany({
         where,
-        include: { balance: true },
+        include: { balance: true, ...MATERIAL_USED_BY_INCLUDE },
         orderBy,
         ...ToSkipTake(query),
       }),

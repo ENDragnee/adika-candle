@@ -1,3 +1,4 @@
+import { FormatMaterialQuantity } from "@/features/raw-materials/material-units";
 import { RecordMaterialReceipt } from "@/features/raw-materials/server/material-movements";
 import type { RecordMaterialActivityInput } from "@/features/raw-materials/validators/raw-material.schema";
 import {
@@ -5,7 +6,7 @@ import {
   RecordMaterialActivityInputSchema,
   ToRawMaterialLedgerEntryDTO,
 } from "@/features/raw-materials/validators/raw-material.schema";
-import { MaterialName } from "@/lib/activity/names";
+import { MaterialNameAndKind } from "@/lib/activity/names";
 import { CreateApiRoute } from "@/lib/api-handlers/rest.handler";
 
 type Params = { id: string };
@@ -19,11 +20,11 @@ export const POST = CreateApiRoute<RecordMaterialActivityInput, Params>({
   },
   responseSchema: RawMaterialLedgerEntrySchema,
   activity: async ({ body, result, params }) => {
-    const name = await MaterialName(params?.id);
+    const { name, kind } = await MaterialNameAndKind(params?.id);
     return {
       type: "materials",
       action: "material.receive",
-      message: `Received ${body.quantityKg} kg of ${name}`,
+      message: `Received ${FormatMaterialQuantity(body.quantityKg, kind)} of ${name}`,
       entityType: "material",
       entityId: params?.id,
       entityLabel: name,
