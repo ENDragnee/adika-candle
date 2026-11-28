@@ -12,6 +12,120 @@ undo.
 
 ---
 
+## 2026-11-28 — Low-stock alerts on every product and material
+
+Requested: an alert level on every product and raw material, with
+defaults. The owner set wax 10 kg, every product 2 crt, every packet
+60 pkt; asked, they set the shared carton to 20 crt and other general
+materials (Kir) to 10 kg.
+
+- **`RawMaterial.lowStockThreshold`** (new, `Decimal?`), stored in the
+  material's own unit — kg, crt or pkt, like its balance. Named without
+  `Kg` because it isn't kg for packaging. Null = no alert. Packaging
+  levels must be whole numbers (`WHOLE_NUMBER_REQUIRED`).
+- **Products keep `lowStockThresholdKg`** (Epic 8). 2 crt is converted
+  with `DefaultLowStockThresholdKg` (`CartonsToKg`): 14 kg Normal, 17 kg
+  Plus. A carton-size change keeps the same number of cartons.
+- **Defaults** live in `DEFAULT_LOW_STOCK_CARTONS` (`src/lib/packing.ts`)
+  and `DEFAULT_MATERIAL_ALERT_LEVEL` (`material-units.ts`), and apply
+  wherever a row is created: new products, the catalog's POST, Wax,
+  the carton and packets created on first use, and the seed.
+  This reverses Epic 8's "opt-in per product, no global default".
+- **Backfill once.** `pnpm db:seed` fills only levels that were never
+  set, then writes the `seed:low-stock-alert-defaults` system-setting
+  marker and never backfills again. So a level someone sets is kept, and
+  a level someone clears on purpose ("no alert") is not put back by the
+  next seed. Considered: filling nulls on every seed — that can't tell
+  "never set" from "cleared".
+- **One status rule.** Materials go through `ClassifyStock` too
+  (`ClassifyMaterial`), so Low / Critical / Out / Negative mean the same
+  for wax as for Marel. `LoadMaterialHealth` is the one server read; the
+  Dashboard ("needs attention": new `LOW_MATERIAL` / `OUT_OF_MATERIAL`
+  next to `NEGATIVE_MATERIAL`, which now formats crt/pkt correctly
+  instead of kg), Stock Health (new "Raw materials and packaging"
+  table — the status strip still counts products only), the Materials
+  pages (status badge + "Alert level" column/card) and the bell all use
+  it. Edited under Settings → Raw materials; products' level stays on the
+  product's Details tab.
+
+## 2026-11-28 — Sales need packaging and production needs wax (hard blocks)
+
+**Reverses** "Like wax, low packaging never blocks a sale" (2026-11-28,
+"Packaging tracked as raw materials") and "Never blocked by a low or
+negative wax balance" (2026-11-25), at the owner's request.
+
+- **What is refused.** A sale whose `PackagingForSale` (1 crt + 30 pkt
+  per whole carton, 1 pkt per loose packet) the carton or packet balance
+  can't cover: `409 INSUFFICIENT_PACKAGING`. Accepting stock whose wax
+  (cartons × kg per carton) the Wax balance can't cover: `409
+  INSUFFICIENT_WAX`. The body carries `shortages` (material, unit kind,
+  needed, on hand, short) and the message names each, e.g. "Marel pkt:
+  40 pkt on hand, 60 pkt needed (20 pkt short)". Every short material is
+  reported at once.
+- **Inside the write's transaction.** The check reads the balance the
+  atomic increment returns (`ApplyMaterialDelta`); a negative result
+  means it couldn't be covered, and throwing rolls the sale or the
+  accepted stock back with it. Concurrent writers serialize on the
+  balance row, so two sales can't both take the last carton. Considered:
+  a read-then-write check before the transaction — racy.
+- **A hard block, not a prompt.** Unlike `INSUFFICIENT_STOCK` /
+  `allowOversell` for finished goods, nothing overrides it:
+  `allowOversell` skips only the stock check. The Record Sale and Accept
+  Stock dialogs show the shortage inline (`ShortageNotice`) and disable
+  submit until the quantity or product changes; they don't also toast
+  it.
+- **Void, restore, counts.** A void only gives packaging back and is
+  never refused. A restore uses the packaging again, so it is refused
+  like a new sale (same code) — matching how restore already refuses
+  when finished stock isn't there. Stock and material counts are never
+  refused (they set the balance). A product with no packet yet (made
+  before packets, not backfilled) still sells without a packet check.
+
+## 2026-11-28 — Error notifications: one rule, and a notification center
+
+- **Critical vs non-critical lives in `src/lib/error-policy.ts`**
+  (`QueryErrorSurface`, `MutationErrorSurface`, `ShouldRetryQuery`);
+  `QueryProvider` only applies it. Critical → the route's error page
+  (`error.tsx` → `ErrorState`): a render crash, or a query with no data
+  yet failing (5xx, network, 403, 404). A 401 anywhere → the existing
+  "session ended" toast and redirect to sign-in (kept from Epic 22: a
+  sign-in page is more useful than an error page for an expired
+  session). Everything else → a sonner toast: every mutation failure
+  (validation, 4xx, 5xx), a failed background refetch, and a failed
+  first load of a query marked `meta: { critical: false }` (data that
+  isn't the page's own, like the bell). `meta.silentError` mutations
+  show the error themselves (oversell prompt, shortages). 4xx never
+  retries. Still no per-hook error toasts: hooks set `meta.errorTitle`.
+- **The bell (TopBar) shows stock alerts plus recent toasts.** Toasts are
+  captured once, centrally, with sonner's `useSonner()` (every active
+  toast, whoever raised it), so no toast call site changed. Stock alerts
+  are derived from live balances on each request (`GET
+  /api/v1/notifications/stock-alerts`, `BuildStockAlerts`, filtered by
+  `stock:read` / raw-material permissions, query key `["stock",
+  "alerts"]` so every ledger mutation refreshes it) — never copied into
+  a table.
+- **Client-only, not server-backed.** The notification state is a
+  Zustand store persisted to localStorage, one inbox per user id
+  (`adika-notifications`): the toasts this browser showed, plus which
+  alert keys were read or cleared. Why: toasts are feedback on what this
+  person just did on this device, and replaying them on another device
+  would be noise; alerts are already server-derived and identical
+  everywhere, so only "have I seen it" is local; no new table, writes on
+  every toast, or retention job. Cost: read state doesn't follow the
+  user to another device, and clearing site data resets it — accepted.
+  Revisit if the owner wants alerts pushed (email/SMS) or a shared
+  "acknowledged by" trail.
+- **Alert keys include the status** (`material-<id>:LOW`), so an alert
+  that worsens (Low → Out of stock) shows as unread again even after it
+  was cleared. Keys of alerts that are no longer live are pruned, so an
+  item that recovers and runs low later alerts again. "Clear" empties the
+  toasts and hides the current alerts until they change.
+- The store uses `skipHydration` and rehydrates on mount, so the server
+  render and the first client render agree (no unread-count mismatch).
+- **Caching plan** (staleTime/gcTime per data type, key factory,
+  invalidation map) is written up in `docs/plans/react-query-caching.md`
+  and awaits approval; no query options changed yet.
+
 ## 2026-11-28 — Material views in Analytics → Production
 
 Requested: visual views of material use (wax, crt, pkt) beside the

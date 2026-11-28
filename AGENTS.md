@@ -56,6 +56,28 @@ Each chart has a text summary and a "View as table" switch
 `RUNWAY_WARN_DAYS`. From JS, use raw `--chart-series-N` vars — Tailwind
 drops unused `--color-*` theme tokens.
 
+**Stock alerts, hard blocks, notifications (2026-11-28):**
+- Every product and material has a low-stock alert level. Products:
+  `lowStockThresholdKg` (default 2 crt, `DEFAULT_LOW_STOCK_CARTONS`).
+  Materials: `RawMaterial.lowStockThreshold` in their own unit (defaults
+  in `DEFAULT_MATERIAL_ALERT_LEVEL`: 10 kg general, 20 crt, 60 pkt). The
+  seed backfills once (marker `seed:low-stock-alert-defaults`). Status
+  is `ClassifyStock` / `ClassifyMaterial` everywhere; the server read is
+  `LoadMaterialHealth`.
+- A sale is refused when packaging can't cover it (`409
+  INSUFFICIENT_PACKAGING`); accepting stock is refused without the wax
+  (`409 INSUFFICIENT_WAX`). Checked on the post-increment balance inside
+  the write's transaction (`material-shortage.ts`). Not overridable;
+  restore is refused the same way, void and counts never are.
+- Where errors show is decided only in `src/lib/error-policy.ts`. Mark
+  queries that aren't the page's own data `meta: { critical: false }`.
+- The TopBar bell (`src/features/notifications/`) lists live stock
+  alerts (`GET /api/v1/notifications/stock-alerts`) and every toast
+  (captured via `useSonner`), with read/clear state in a per-user
+  persisted Zustand store (client-only — see DECISIONS).
+- Caching plan awaiting approval: `docs/plans/react-query-caching.md`.
+- Schema changed: run `pnpm db:push`, then `pnpm db:seed`.
+
 **Cost visibility (2026-11-27):** cost, margin and profit need
 `product:cost` ("View costs"). The Inventory Manager doesn't have it and
 sees prices only. The server enforces it: `ToProductDTO`/`ToSaleDTO` take
