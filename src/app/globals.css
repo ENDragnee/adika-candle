@@ -25,6 +25,10 @@
   --color-chart-1: var(--chart-1);
   --color-chart-series-1: var(--chart-series-1);
   --color-chart-series-2: var(--chart-series-2);
+  --color-chart-series-3: var(--chart-series-3);
+  --color-chart-series-4: var(--chart-series-4);
+  --color-chart-series-5: var(--chart-series-5);
+  --color-chart-series-6: var(--chart-series-6);
   --color-status-good: var(--status-good);
   --color-status-warning: var(--status-warning);
   --color-status-serious: var(--status-serious);
@@ -103,6 +107,17 @@
      docs/DECISIONS.md, "Epic 17 decisions". */
   --chart-series-1: oklch(0.58 0.15 68);
   --chart-series-2: #2a78d6;
+  /* Slots 3–6 (2026-11-28, material views: packets stacked by packet
+     type). The dataviz skill's reference aqua, violet, magenta, green, in
+     an order picked so every adjacent pair after amber + blue clears the
+     CVD gate in both modes (validate_palette.js: worst adjacent ΔE 17.6
+     light / 13.0 dark). Aqua and magenta sit under 3:1 on white, so every
+     chart using them has a legend and a table view (relief rule). A 7th
+     series folds into "Other" (--muted-foreground). */
+  --chart-series-3: #1baf7a;
+  --chart-series-4: #4a3aa7;
+  --chart-series-5: #e87ba4;
+  --chart-series-6: #008300;
   /* Status palette (Stock Health badges) — the dataviz skill's fixed,
      pre-validated 4-role status hexes, used as-is (never re-derived; see
      skill's palette.md "fixed - never themed"). Same value in light/dark.
@@ -158,6 +173,10 @@
      lightness band (0.48-0.67) against the dark chart surface. */
   --chart-series-1: oklch(0.6 0.14 70);
   --chart-series-2: #3987e5;
+  --chart-series-3: #199e70;
+  --chart-series-4: #9085e9;
+  --chart-series-5: #d55181;
+  --chart-series-6: #008300;
   --status-good: oklch(0.66 0.09 152);
   --status-warning: #fab219;
   --status-serious: #ec835a;
