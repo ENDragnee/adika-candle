@@ -50,7 +50,7 @@ export type ProductDTO = z.infer<typeof ProductSchema>;
 export const ProductListResponseSchema = z.array(ProductSchema);
 
 // Which packet a product is sold in: a new one of its own (the default —
-// named "<product> packet" unless a name is typed) or one another product
+// named "<product> pkt" unless a name is typed) or one another product
 // already uses.
 export const PacketChoiceSchema = z.discriminatedUnion("mode", [
   z.object({

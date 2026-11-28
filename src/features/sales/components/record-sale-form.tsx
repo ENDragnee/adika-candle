@@ -65,7 +65,7 @@ function IsUnitNotAllowed(error: unknown): boolean {
   );
 }
 
-// "2 crt · 75 pkt (Marel packet)" — what the server's UsePackagingForSale
+// "2 crt · 75 pkt (Marel pkt)" — what the server's UsePackagingForSale
 // will take off the materials. A product with no packet uses none.
 function PackagingLabel(
   packaging: { cartons: number; packets: number },

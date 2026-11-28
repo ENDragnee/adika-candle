@@ -22,9 +22,13 @@ import {
 } from "@/components/ui/select";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { type Tone, ToneBadge, ToneColor } from "@/components/ui/tone-badge";
+import {
+  FormatMaterialQuantity,
+  MATERIAL_KIND_META,
+} from "@/features/raw-materials/material-units";
 import { type DateRangeValue, ResolveDateRange } from "@/lib/date-range";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatKg, FormatNumber, FormatSignedKg } from "@/lib/format";
+import { FormatKg, FormatNumber } from "@/lib/format";
 import {
   CARTON_SIZE_META,
   FormatPacking,
@@ -77,19 +81,19 @@ function BuildMaterialColumns(
     {
       key: "opening",
       header: "Opening",
-      cell: (row) => FormatKg(row.openingKg),
+      cell: (row) => FormatMaterialQuantity(row.openingKg, row.kind),
       className: "text-right tabular-nums",
     },
     {
       key: "received",
       header: "Received",
-      cell: (row) => FormatKg(row.receivedKg),
+      cell: (row) => FormatMaterialQuantity(row.receivedKg, row.kind),
       className: "text-right tabular-nums",
     },
     {
       key: "consumption",
       header: "Used",
-      cell: (row) => FormatKg(row.consumedKg),
+      cell: (row) => FormatMaterialQuantity(row.consumedKg, row.kind),
       className: "text-right tabular-nums",
     },
     ...(showAdjusted
@@ -98,7 +102,12 @@ function BuildMaterialColumns(
             key: "adjusted",
             header: "Count corrections",
             cell: (row: MaterialProductionRowDTO) => (
-              <AdjustedCell value={row.adjustedKg} format={FormatSignedKg} />
+              <AdjustedCell
+                value={row.adjustedKg}
+                format={(value) =>
+                  FormatMaterialQuantity(value, row.kind, { signed: true })
+                }
+              />
             ),
             className: "text-right tabular-nums",
           },
@@ -107,7 +116,7 @@ function BuildMaterialColumns(
     {
       key: "closing",
       header: "Closing",
-      cell: (row) => FormatKg(row.closingKg),
+      cell: (row) => FormatMaterialQuantity(row.closingKg, row.kind),
       className: "text-right font-medium tabular-nums",
     },
   ];
@@ -180,12 +189,13 @@ function BuildProductColumns(
 }
 
 const materialExportColumns: ExportColumn<MaterialProductionRowDTO>[] = [
+  { header: "Unit", value: (row) => MATERIAL_KIND_META[row.kind].unit },
   { header: "Material", value: (row) => row.materialName },
-  { header: "Opening (kg)", value: (row) => row.openingKg },
-  { header: "Received (kg)", value: (row) => row.receivedKg },
-  { header: "Used (kg)", value: (row) => row.consumedKg },
-  { header: "Count corrections (kg)", value: (row) => row.adjustedKg },
-  { header: "Closing (kg)", value: (row) => row.closingKg },
+  { header: "Opening", value: (row) => row.openingKg },
+  { header: "Received", value: (row) => row.receivedKg },
+  { header: "Used", value: (row) => row.consumedKg },
+  { header: "Count corrections", value: (row) => row.adjustedKg },
+  { header: "Closing", value: (row) => row.closingKg },
 ];
 
 const productExportColumns: ExportColumn<ProductProductionRowDTO>[] = [
@@ -320,6 +330,9 @@ export function ProductionTab() {
   const showProductAdjusted =
     data?.products.some((row) => Number(row.adjustedCartons) !== 0) ?? false;
   const materialColumns = BuildMaterialColumns(showMaterialAdjusted);
+  const packagingColumns = BuildMaterialColumns(
+    data?.packaging.some((row) => Number(row.adjustedKg) !== 0) ?? false,
+  );
   const productColumns = BuildProductColumns(showProductAdjusted, unit);
 
   const totalProduced =
@@ -497,6 +510,33 @@ export function ProductionTab() {
             data={data.materials}
             getRowKey={(row) => row.materialId}
             emptyMessage="No raw materials yet."
+          />
+        )}
+      </Section>
+
+      <Section
+        title="Packaging"
+        description="Cartons (crt) and packets (pkt). Sales use them up automatically: 1 crt + 30 pkt per whole carton sold, 1 pkt per loose packet; voided sales give them back."
+        actions={
+          data && (
+            <ExportMenu
+              filename="production-packaging"
+              title={`Production — packaging — ${data.periodLabel}`}
+              columns={materialExportColumns}
+              rows={data.packaging}
+            />
+          )
+        }
+      >
+        {isLoading || !data ? (
+          <TableSkeleton columns={packagingColumns.length} />
+        ) : (
+          <DataTable
+            clientPageSize={20}
+            columns={packagingColumns}
+            data={data.packaging}
+            getRowKey={(row) => row.materialId}
+            emptyMessage="No packaging yet."
           />
         )}
       </Section>

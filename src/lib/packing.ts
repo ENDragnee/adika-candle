@@ -33,11 +33,19 @@ export const CARTON_SIZE_META: Record<
 // The raw material production draws from (matched case-insensitively).
 export const WAX_MATERIAL_NAME = "Wax";
 
-// The one carton material every product shares (kind CARTON).
-export const CARTON_MATERIAL_NAME = "Carton";
+// The one carton material every product shares (kind CARTON), named by
+// its unit. Before 2026-11-28 it was "Carton"; the seed renames it.
+export const CARTON_MATERIAL_NAME = "crt";
+export const LEGACY_CARTON_MATERIAL_NAME = "Carton";
 
-// The packet material a new product gets unless it reuses one.
+// The packet material a new product gets unless it reuses one: "Marel pkt".
 export function DefaultPacketName(productName: string): string {
+  return `${productName.trim()} pkt`;
+}
+
+// The name packets were given before 2026-11-28 ("Marel packet"); the
+// seed renames those to DefaultPacketName.
+export function LegacyPacketName(productName: string): string {
   return `${productName.trim()} packet`;
 }
 

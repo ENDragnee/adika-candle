@@ -132,11 +132,19 @@ const typeDefs = /* GraphQL */ `
   type MaterialProductionRow {
     materialId: String!
     materialName: String!
+    # GENERAL (kg), CARTON (crt) or PACKET (pkt).
+    kind: RawMaterialKind!
     openingKg: String!
     receivedKg: String!
     consumedKg: String!
     adjustedKg: String!
     closingKg: String!
+  }
+
+  enum RawMaterialKind {
+    GENERAL
+    CARTON
+    PACKET
   }
 
   enum CartonSize {
@@ -193,6 +201,9 @@ const typeDefs = /* GraphQL */ `
     hasNext: Boolean!
     waxCheck: WaxCheck
     materials: [MaterialProductionRow!]!
+    # Cartons and packets, in pieces; consumption is net packaging used
+    # by sales.
+    packaging: [MaterialProductionRow!]!
     products: [ProductProductionRow!]!
     trend: [ProductionTrendPoint!]!
   }

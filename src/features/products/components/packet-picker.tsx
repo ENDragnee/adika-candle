@@ -17,7 +17,7 @@ import type { PacketChoice } from "../validators/product.schema";
 // Which packet a product is sold in. Defaults to a new packet of its own,
 // named after the product; switching to "existing" shares a packet
 // another product already uses (e.g. Marel Normal and Marel Plus both in
-// "Marel packet"). Used by Create product and the product page's
+// "Marel pkt"). Used by Create product and the product page's
 // "Change packet".
 export type PacketDraft = {
   mode: "NEW" | "EXISTING";
@@ -74,7 +74,7 @@ export function PacketPicker({
     ) ?? [];
   const defaultName = productName.trim()
     ? DefaultPacketName(productName)
-    : "e.g. Marel packet";
+    : "e.g. Marel pkt";
 
   return (
     <fieldset className="flex flex-col gap-2">

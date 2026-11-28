@@ -104,6 +104,7 @@ export type ReportGranularity = z.infer<typeof ReportGranularitySchema>;
 export const MaterialProductionRowSchema = z.object({
   materialId: z.string(),
   materialName: z.string(),
+  kind: z.enum(["GENERAL", "CARTON", "PACKET"]),
   openingKg: z.string(),
   receivedKg: z.string(),
   consumedKg: z.string(),
@@ -164,6 +165,7 @@ export const ProductionReportSchema = z.object({
   hasNext: z.boolean(),
   waxCheck: WaxCheckSchema.nullable(),
   materials: z.array(MaterialProductionRowSchema),
+  packaging: z.array(MaterialProductionRowSchema),
   products: z.array(ProductProductionRowSchema),
   trend: z.array(ProductionTrendPointSchema),
 });

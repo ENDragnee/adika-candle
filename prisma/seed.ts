@@ -1,7 +1,11 @@
 import { FindCartonMaterial } from "@/features/raw-materials/server/material-movements";
 import { auth } from "@/lib/auth";
 import { GenerateCode } from "@/lib/generate-code";
-import { DefaultPacketName } from "@/lib/packing";
+import {
+  CARTON_MATERIAL_NAME,
+  DefaultPacketName,
+  LegacyPacketName,
+} from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { ROLES } from "@/lib/redirector";
 
@@ -230,11 +234,31 @@ async function seedCandleCatalog() {
   }
 }
 
-// Packaging (docs/DECISIONS.md): the one shared Carton material, and a
-// packet of its own for every product made before packets were tracked.
-// New products get theirs when they are created.
+// Packaging (docs/DECISIONS.md): the one shared carton material ("crt"),
+// and a packet of its own ("Marel pkt") for every product made before
+// packets were tracked. New products get theirs when they are created.
+// Also renames the earlier names ("Carton", "Marel packet") to the unit
+// abbreviations.
 async function seedPackaging() {
-  await FindCartonMaterial(prisma);
+  const carton = await FindCartonMaterial(prisma);
+  if (carton.name !== CARTON_MATERIAL_NAME) {
+    await RenameMaterialIfFree(carton.id, carton.name, CARTON_MATERIAL_NAME);
+  }
+
+  const packed = await prisma.product.findMany({
+    where: { packetMaterialId: { not: null } },
+    include: { packetMaterial: true },
+  });
+  for (const product of packed) {
+    const packet = product.packetMaterial;
+    if (packet && packet.name === LegacyPacketName(product.name)) {
+      await RenameMaterialIfFree(
+        packet.id,
+        packet.name,
+        DefaultPacketName(product.name),
+      );
+    }
+  }
 
   const unpacked = await prisma.product.findMany({
     where: { packetMaterialId: null },
@@ -259,6 +283,19 @@ async function seedPackaging() {
       data: { packetMaterialId: packet.id },
     });
   }
+}
+
+// Material names are unique; a rename that would clash is skipped with a
+// warning rather than failing the seed.
+async function RenameMaterialIfFree(id: string, from: string, to: string) {
+  const taken = await prisma.rawMaterial.findFirst({
+    where: { name: { equals: to, mode: "insensitive" }, id: { not: id } },
+  });
+  if (taken) {
+    console.warn(`Kept "${from}": "${to}" is already another material.`);
+    return;
+  }
+  await prisma.rawMaterial.update({ where: { id }, data: { name: to } });
 }
 
 async function ensureDevUser({
