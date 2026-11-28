@@ -264,8 +264,11 @@ export function LegendContent() {
         <p className="text-sm text-muted-foreground">
           Every screen that shows stock (Dashboard, Stock, Products, Analytics →
           Stock health) uses the same statuses, based on what is on hand
-          compared with the product's own low-stock alert level (set on the
-          product's Details tab):
+          compared with its own low-stock alert level (a product's is set on its
+          Details tab, in cartons; a material's under Settings → Raw materials,
+          in kg, crt or pkt). Every product starts at 2 crt, wax and kir at 10
+          kg, the carton at 20 crt and each packet at 60 pkt. Low items also
+          show under the bell in the top bar:
         </p>
         <div className="flex flex-col gap-2">
           {STOCK_STATUSES.map((status) => {

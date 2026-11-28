@@ -11,7 +11,8 @@ import { WITH_SALE_RELATIONS_INCLUDE } from "../validators/sale.schema";
 //   - stock: a SALE_RESTORE entry taking the sold kg again (refused, like
 //     a new sale, when that much isn't on hand),
 //   - packaging: a SALE_RESTORE entry using its cartons/packets again
-//     (never refused, like a new sale),
+//     (refused, like a new sale, when the balance can't cover it —
+//     INSUFFICIENT_PACKAGING),
 //   - loans: a SALE_RESTORE transaction re-posting what the void took off.
 // The void's reason and who did it stay in the activity log; the sale row
 // itself becomes active again.

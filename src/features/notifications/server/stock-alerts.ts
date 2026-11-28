@@ -1,0 +1,100 @@
+import type { MaterialHealthRow } from "@/features/raw-materials/server/material-health";
+import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
+import {
+  ClassifyStock,
+  NeedsStockAttention,
+  STOCK_STATUSES,
+} from "@/features/stock/stock-status";
+import { KgToCartons } from "@/lib/packing";
+import { prisma } from "@/lib/prisma";
+import type { StockAlertDTO } from "../validators/stock-alert.schema";
+
+export interface ProductStockRow {
+  productId: string;
+  productName: string;
+  quantityCartons: number;
+  thresholdCartons: number | null;
+}
+
+const URGENCY = new Map(STOCK_STATUSES.map((status, index) => [status, index]));
+
+// The bell's stock alerts: every product and material whose status puts
+// it on the Dashboard's attention list (NeedsStockAttention), most urgent
+// first. Pure, so the rule is tested without a database.
+export function BuildStockAlerts(
+  products: ProductStockRow[],
+  materials: MaterialHealthRow[],
+): StockAlertDTO[] {
+  const alerts: StockAlertDTO[] = [];
+  for (const product of products) {
+    const status = ClassifyStock(
+      product.quantityCartons,
+      product.thresholdCartons,
+    );
+    if (!NeedsStockAttention(status)) continue;
+    alerts.push({
+      id: `product-${product.productId}`,
+      subject: "PRODUCT",
+      subjectId: product.productId,
+      name: product.productName,
+      status,
+      materialKind: null,
+      quantity: String(product.quantityCartons),
+      threshold:
+        product.thresholdCartons === null
+          ? null
+          : String(product.thresholdCartons),
+    });
+  }
+  for (const material of materials) {
+    if (!NeedsStockAttention(material.status)) continue;
+    alerts.push({
+      id: `material-${material.materialId}`,
+      subject: "MATERIAL",
+      subjectId: material.materialId,
+      name: material.materialName,
+      status: material.status,
+      materialKind: material.kind,
+      quantity: material.quantity,
+      threshold: material.threshold,
+    });
+  }
+  return alerts.sort(
+    (a, b) =>
+      (URGENCY.get(a.status) ?? 0) - (URGENCY.get(b.status) ?? 0) ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+async function LoadProductStock(): Promise<ProductStockRow[]> {
+  const products = await prisma.product.findMany({
+    where: { isActive: true },
+    include: { stockBalance: true },
+  });
+  return products.map((product) => ({
+    productId: product.id,
+    productName: product.name,
+    quantityCartons: KgToCartons(
+      Number(product.stockBalance?.quantityKg ?? 0),
+      product.cartonSize,
+    ),
+    thresholdCartons:
+      product.lowStockThresholdKg === null
+        ? null
+        : KgToCartons(Number(product.lowStockThresholdKg), product.cartonSize),
+  }));
+}
+
+// Only what the viewer may read: products with stock:read, materials
+// with raw-material:read or raw-material:manage.
+export async function LoadStockAlerts(permissions: string[]) {
+  const canSeeStock = permissions.includes("stock:read");
+  const canSeeMaterials =
+    permissions.includes("raw-material:read") ||
+    permissions.includes("raw-material:manage");
+  const [products, materials] = await Promise.all([
+    canSeeStock ? LoadProductStock() : Promise.resolve([]),
+    canSeeMaterials ? LoadMaterialHealth() : Promise.resolve([]),
+  ]);
+  return BuildStockAlerts(products, materials);
+}

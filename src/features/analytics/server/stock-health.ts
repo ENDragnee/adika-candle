@@ -1,3 +1,4 @@
+import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
 import {
   ClassifyStock,
   STOCK_STATUSES,
@@ -89,6 +90,12 @@ export async function LoadStockHealthInput(now = new Date()) {
   });
 }
 
+// Materials (wax, kir, crt, pkt) sit beside the products against their
+// own alert levels (2026-11-28); the distribution stays products-only.
 export async function BuildStockHealth(now = new Date()) {
-  return ComputeStockHealth(await LoadStockHealthInput(now));
+  const [input, materials] = await Promise.all([
+    LoadStockHealthInput(now),
+    LoadMaterialHealth(),
+  ]);
+  return { ...ComputeStockHealth(input), materials };
 }

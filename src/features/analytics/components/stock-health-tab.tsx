@@ -22,6 +22,10 @@ import {
 } from "@/components/ui/select";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import {
+  FormatMaterialQuantity,
+  MATERIAL_KIND_META,
+} from "@/features/raw-materials/material-units";
+import {
   STOCK_STATUS_META,
   StockStatusBadge,
 } from "@/features/stock/components/stock-status-badge";
@@ -39,7 +43,10 @@ import {
   type PackingUnit,
 } from "@/lib/packing";
 import { useStockHealth } from "../hooks/use-analytics";
-import type { StockHealthRowDTO } from "../validators/analytics.schema";
+import type {
+  MaterialHealthRowDTO,
+  StockHealthRowDTO,
+} from "../validators/analytics.schema";
 
 type SortKey = "urgency" | "daysOfCover" | "quantityCartons" | "productName";
 
@@ -144,6 +151,54 @@ const exportColumns: ExportColumn<StockHealthRowDTO>[] = [
   },
   { header: "Days of stock left", value: (row) => row.daysOfCover ?? "" },
 ];
+
+// Materials against their own alert levels (2026-11-28), in their own
+// units. Not part of the status strip above, which counts products.
+const materialColumns: DataTableColumn<MaterialHealthRowDTO>[] = [
+  {
+    key: "name",
+    header: "Material",
+    cell: (row) => (
+      <Link
+        href={`/manager/materials/${row.materialId}`}
+        className="underline-offset-4 hover:underline"
+      >
+        {row.materialName}{" "}
+        <span className="text-muted-foreground">
+          {MATERIAL_KIND_META[row.kind].label}
+        </span>
+      </Link>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    cell: (row) => <StockStatusBadge status={row.status} />,
+  },
+  {
+    key: "quantity",
+    header: "On hand",
+    cell: (row) => FormatMaterialQuantity(row.quantity, row.kind),
+    className: "text-right tabular-nums",
+  },
+  {
+    key: "threshold",
+    header: "Alert level",
+    cell: (row) =>
+      row.threshold === null
+        ? "Not set"
+        : FormatMaterialQuantity(row.threshold, row.kind),
+    className: "text-right tabular-nums text-muted-foreground",
+  },
+];
+
+function SortMaterials(rows: MaterialHealthRowDTO[]): MaterialHealthRowDTO[] {
+  return [...rows].sort(
+    (a, b) =>
+      (URGENCY.get(a.status) ?? 0) - (URGENCY.get(b.status) ?? 0) ||
+      a.materialName.localeCompare(b.materialName),
+  );
+}
 
 function InitialStatus(param: string | null): StockStatus | "ATTENTION" | null {
   if (param === "attention") return "ATTENTION";
@@ -283,6 +338,22 @@ export function StockHealthTab() {
             data={filteredRows}
             getRowKey={(row) => row.productId}
             emptyMessage="No products match this filter."
+          />
+        )}
+      </Section>
+
+      <Section
+        title="Raw materials and packaging"
+        description="Wax, kir, cartons and packets against their own alert levels. A sale is refused when its cartons or packets aren't on hand, and accepting stock is refused without the wax for it."
+      >
+        {isLoading || !data ? (
+          <TableSkeleton columns={materialColumns.length} />
+        ) : (
+          <DataTable
+            columns={materialColumns}
+            data={SortMaterials(data.materials)}
+            getRowKey={(row) => row.materialId}
+            emptyMessage="No active materials."
           />
         )}
       </Section>

@@ -31,8 +31,8 @@ export const ProductSchema = z.object({
   currentPrice: z.string().nullable(),
   currentCost: z.string().nullable(),
   // Low-stock alert level in cartons. Null means no alert is ever raised
-  // for this product — opt-in per product, not a global default. See
-  // docs/DECISIONS.md.
+  // for this product. New products start at 2 crt — see docs/DECISIONS.md
+  // (2026-11-28, "Low-stock alerts on every product and material").
   lowStockThresholdCartons: z.string().nullable(),
   // True once stock has ever moved — the carton size is then fixed.
   hasStockHistory: z.boolean(),

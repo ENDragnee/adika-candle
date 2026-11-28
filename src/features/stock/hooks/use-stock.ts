@@ -57,7 +57,8 @@ export function useAcceptStock() {
       InvalidateLedgerQueries(queryClient);
       toast.success("Stock accepted");
     },
-    meta: { errorTitle: "Couldn't accept stock" },
+    // AcceptStockForm shows INSUFFICIENT_WAX inline and toasts the rest.
+    meta: { errorTitle: "Couldn't accept stock", silentError: true },
   });
 }
 

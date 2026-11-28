@@ -1,3 +1,5 @@
+import type { RawMaterialKind } from "@/features/raw-materials/material-units";
+import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
 import { NeedsStockAttention } from "@/features/stock/stock-status";
 import { AddBusinessDays, StartOfBusinessDay } from "@/lib/business-time";
 import { prisma } from "@/lib/prisma";
@@ -23,12 +25,16 @@ export interface AttentionItem {
     | "NO_PRICE"
     | "NO_COST"
     | "NEGATIVE_MATERIAL"
+    | "OUT_OF_MATERIAL"
+    | "LOW_MATERIAL"
     | "STALE_DEBT";
   severity: AttentionSeverity;
   subjectName: string;
   href: string;
-  // Raw materials, in kg.
-  quantityKg: string | null;
+  // Raw materials, in the material's unit (kg, crt or pkt — materialKind).
+  materialKind: RawMaterialKind | null;
+  materialQuantity: string | null;
+  materialThreshold: string | null;
   // Finished goods, in cartons.
   quantityCartons: string | null;
   thresholdCartons: string | null;
@@ -45,7 +51,9 @@ function Item(
     Partial<AttentionItem>,
 ): AttentionItem {
   return {
-    quantityKg: null,
+    materialKind: null,
+    materialQuantity: null,
+    materialThreshold: null,
     quantityCartons: null,
     thresholdCartons: null,
     daysOfCover: null,
@@ -198,10 +206,7 @@ export async function BuildManagerDashboard(now = new Date()) {
         },
         orderBy: { name: "asc" },
       }),
-      prisma.rawMaterial.findMany({
-        where: { isActive: true, balance: { quantityKg: { lt: 0 } } },
-        include: { balance: true },
-      }),
+      LoadMaterialHealth(),
     ]);
 
   const stockHealth = ComputeStockHealth(stockInput);
@@ -231,15 +236,28 @@ export async function BuildManagerDashboard(now = new Date()) {
     );
   }
 
+  // Same statuses and severities as finished goods, against each
+  // material's own alert level (2026-11-28).
   for (const material of materials) {
+    if (!NeedsStockAttention(material.status)) continue;
     attention.push(
       Item({
-        id: `material-${material.id}`,
-        kind: "NEGATIVE_MATERIAL",
-        severity: "critical",
-        subjectName: material.name,
-        href: `/manager/materials/${material.id}`,
-        quantityKg: material.balance?.quantityKg.toString() ?? "0",
+        id: `material-${material.materialId}`,
+        kind:
+          material.status === "NEGATIVE"
+            ? "NEGATIVE_MATERIAL"
+            : material.status === "OUT_OF_STOCK"
+              ? "OUT_OF_MATERIAL"
+              : "LOW_MATERIAL",
+        severity:
+          material.status === "NEGATIVE" || material.status === "OUT_OF_STOCK"
+            ? "critical"
+            : "warning",
+        subjectName: material.materialName,
+        href: `/manager/materials/${material.materialId}`,
+        materialKind: material.kind,
+        materialQuantity: material.quantity,
+        materialThreshold: material.threshold,
       }),
     );
   }

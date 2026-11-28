@@ -43,6 +43,7 @@ export function useCreateProduct() {
       queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
       // Creating or renaming a product makes or renames its packet.
       queryClient.invalidateQueries({ queryKey: ["raw-materials"] });
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
       toast.success("Product added");
     },
     meta: { errorTitle: "Couldn't add product" },
@@ -59,6 +60,9 @@ export function useUpdateProduct(id: string) {
       // Creating or renaming a product makes or renames its packet.
       queryClient.invalidateQueries({ queryKey: ["raw-materials"] });
       queryClient.invalidateQueries({ queryKey: productQueryKey(id) });
+      // The alert level feeds stock lists, alerts and Stock Health.
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       toast.success("Product updated");
     },
     meta: { errorTitle: "Couldn't save product" },

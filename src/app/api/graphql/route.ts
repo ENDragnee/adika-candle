@@ -79,6 +79,8 @@ const typeDefs = /* GraphQL */ `
     NO_PRICE
     NO_COST
     NEGATIVE_MATERIAL
+    OUT_OF_MATERIAL
+    LOW_MATERIAL
     STALE_DEBT
   }
 
@@ -88,7 +90,9 @@ const typeDefs = /* GraphQL */ `
     severity: AttentionSeverity!
     subjectName: String!
     href: String!
-    quantityKg: String
+    materialKind: RawMaterialKind
+    materialQuantity: String
+    materialThreshold: String
     quantityCartons: String
     thresholdCartons: String
     daysOfCover: String
@@ -297,10 +301,20 @@ const typeDefs = /* GraphQL */ `
     daysOfCover: String
   }
 
+  type MaterialHealthRow {
+    materialId: String!
+    materialName: String!
+    kind: RawMaterialKind!
+    quantity: String!
+    threshold: String
+    status: StockStatus!
+  }
+
   type StockHealth {
     windowDays: Int!
     distribution: [StockStatusBucket!]!
     rows: [StockHealthRow!]!
+    materials: [MaterialHealthRow!]!
   }
 
   type BestSellerRow {

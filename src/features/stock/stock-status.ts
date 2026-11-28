@@ -2,8 +2,9 @@
 // Dashboard's attention list, Analytics → Stock Health, the stock lists
 // and the product detail summary — before Epic 21 the Dashboard and Stock
 // Health each had their own rule and disagreed on the same data. Plain
-// numbers, not Decimals: these are kg comparisons, never money, and the
-// helper has to run in client components too. See docs/DECISIONS.md,
+// numbers, not Decimals: these are quantity comparisons (cartons for
+// products; kg, crt or pkt for materials via ClassifyMaterial), never
+// money, and the helper has to run in client components too. See docs/DECISIONS.md,
 // "Epic 21 decisions".
 
 export const STOCK_STATUSES = [

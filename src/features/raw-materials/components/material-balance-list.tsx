@@ -9,6 +9,8 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
 import { ToneBadge } from "@/components/ui/tone-badge";
+import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
+import { NeedsStockAttention } from "@/features/stock/stock-status";
 import type { ExportColumn } from "@/lib/export/export-column";
 import { FormatRelative } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
@@ -16,6 +18,7 @@ import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
 import { useRawMaterialBalances } from "../hooks/use-raw-materials";
 import { MATERIAL_KIND_BADGE } from "../labels";
+import { ClassifyMaterial } from "../material-status";
 import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
 import { FetchRawMaterialBalances } from "../services/raw-material.service";
 import type { RawMaterialBalanceDTO } from "../validators/raw-material.schema";
@@ -75,8 +78,14 @@ export function MaterialBalanceList({
       key: "quantity",
       header: "On hand",
       sortKey: "quantity",
+      // Low, critical, out and negative show a badge — the same statuses
+      // the Dashboard and the notification bell raise (2026-11-28).
       cell: (balance) => {
         const quantity = Number(balance.quantityKg);
+        const status = ClassifyMaterial(
+          balance.quantityKg,
+          balance.lowStockThreshold,
+        );
         return (
           <span className="inline-flex items-center gap-2">
             <span
@@ -87,18 +96,21 @@ export function MaterialBalanceList({
             >
               {FormatMaterialQuantity(balance.quantityKg, balance.kind)}
             </span>
-            {quantity < 0 && (
-              <ToneBadge
-                tone="critical"
-                title="More was used than was recorded as received. Record a stock count to correct it."
-              >
-                Negative
-              </ToneBadge>
+            {NeedsStockAttention(status) && (
+              <StockStatusBadge status={status} />
             )}
-            {quantity === 0 && <ToneBadge tone="critical">Empty</ToneBadge>}
           </span>
         );
       },
+    },
+    {
+      key: "threshold",
+      header: "Alert level",
+      cell: (balance) =>
+        balance.lowStockThreshold === null
+          ? "Not set"
+          : FormatMaterialQuantity(balance.lowStockThreshold, balance.kind),
+      className: "tabular-nums text-muted-foreground",
     },
     {
       key: "updated",
@@ -118,6 +130,10 @@ export function MaterialBalanceList({
       value: (balance) => MATERIAL_KIND_BADGE[balance.kind].label,
     },
     { header: "On hand", value: (balance) => balance.quantityKg },
+    {
+      header: "Alert level",
+      value: (balance) => balance.lowStockThreshold ?? "",
+    },
     {
       header: "Unit",
       value: (balance) => MATERIAL_KIND_META[balance.kind].unit,

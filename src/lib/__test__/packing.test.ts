@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CartonsToKg,
+  DefaultLowStockThresholdKg,
   FormatPacking,
   FormatPackingBreakdown,
   FormatSaleQuantity,
@@ -91,5 +92,12 @@ describe("PackagingForSale", () => {
       cartons: 2,
       packets: 75,
     });
+  });
+});
+
+describe("DefaultLowStockThresholdKg", () => {
+  it("is 2 cartons in kg: 14 kg Normal, 17 kg Plus", () => {
+    expect(DefaultLowStockThresholdKg("NORMAL")).toBe(14);
+    expect(DefaultLowStockThresholdKg("PLUS")).toBe(17);
   });
 });

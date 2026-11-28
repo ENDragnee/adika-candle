@@ -17,7 +17,7 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import { ChangedFields } from "@/lib/activity/names";
 import { CreateApiRoute } from "@/lib/api-handlers/rest.handler";
-import { KgFromCartons } from "@/lib/carton-decimal";
+import { CartonsFromKg, KgFromCartons } from "@/lib/carton-decimal";
 import { prisma } from "@/lib/prisma";
 
 type Params = { id: string };
@@ -104,6 +104,17 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
 
     const { lowStockThresholdCartons, packet, ...rest } = body;
     const size = body.cartonSize ?? existing.cartonSize;
+    // The alert level is stored in kg; a new carton size keeps the same
+    // number of cartons unless a new level was sent with it.
+    const thresholdCartons =
+      lowStockThresholdCartons !== undefined
+        ? lowStockThresholdCartons
+        : size !== existing.cartonSize && existing.lowStockThresholdKg
+          ? CartonsFromKg(
+              existing.lowStockThresholdKg,
+              existing.cartonSize,
+            ).toNumber()
+          : undefined;
 
     try {
       const product = await prisma.$transaction(async (tx) => {
@@ -123,14 +134,11 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
           data: {
             ...rest,
             packetMaterialId,
-            ...(lowStockThresholdCartons !== undefined && {
+            ...(thresholdCartons !== undefined && {
               lowStockThresholdKg:
-                lowStockThresholdCartons === null
+                thresholdCartons === null
                   ? null
-                  : KgFromCartons(
-                      new Prisma.Decimal(lowStockThresholdCartons),
-                      size,
-                    ),
+                  : KgFromCartons(new Prisma.Decimal(thresholdCartons), size),
             }),
           },
           include: ACTIVE_PRICE_INCLUDE,

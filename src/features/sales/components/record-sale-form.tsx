@@ -17,6 +17,11 @@ import {
 import { CustomerSearch } from "@/features/customers/components/customer-search";
 import type { CustomerDTO } from "@/features/customers/validators/customer.schema";
 import { useProducts } from "@/features/products/hooks/use-products";
+import {
+  ReadShortage,
+  type ShortageInfo,
+  ShortageNotice,
+} from "@/features/raw-materials/components/shortage-notice";
 import { useStockBalances } from "@/features/stock/hooks/use-stock";
 import { useSaleUnitMode } from "@/lib/feature-flags/use-flags";
 import { FormatMoney } from "@/lib/format";
@@ -125,6 +130,9 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
   const [customer, setCustomer] = useState<CustomerDTO | null>(null);
   const [paymentType, setPaymentType] = useState<PaymentType>("CASH");
   const [oversell, setOversell] = useState<OversellPrompt | null>(null);
+  // 409 INSUFFICIENT_PACKAGING: a hard block, shown here until the
+  // quantity or product changes.
+  const [shortage, setShortage] = useState<ShortageInfo | null>(null);
   const createSale = useCreateSale();
 
   const { data: stockResult } = useStockBalances(
@@ -172,6 +180,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
 
   function ResetOversell() {
     setOversell(null);
+    setShortage(null);
   }
 
   async function Submit(allowOversell: boolean) {
@@ -190,6 +199,12 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
       const prompt = ReadOversell(error);
       if (prompt) {
         setOversell(prompt);
+        return;
+      }
+      const blocked = ReadShortage(error);
+      if (blocked) {
+        setOversell(null);
+        setShortage(blocked);
         return;
       }
       // Pick up the new mode so the form shows the right inputs.
@@ -388,6 +403,8 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
         </p>
       )}
 
+      {shortage && <ShortageNotice info={shortage} />}
+
       {oversell && (
         <div
           role="alert"
@@ -436,7 +453,8 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
             productsLoading ||
             !product ||
             !customer ||
-            !hasQuantity
+            !hasQuantity ||
+            shortage !== null
           }
         >
           {createSale.isPending

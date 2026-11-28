@@ -163,6 +163,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       "Payment Types: CASH (paid now) or LOAN ('On account' - added to what the customer owes, after any credit they have).",
       "Immutable Snapshots: the price (and, for margin reports, the cost) is snapshotted on the sale record, never recalculated retrospectively. Only roles with 'View costs' see a sale's cost and profit.",
       "Oversell Guard: Selling more than the remaining stock triggers a 409 INSUFFICIENT_STOCK warning requiring explicit operator confirmation.",
+      "Packaging Block: a sale that needs more cartons (crt) or packets (pkt) than are on hand is refused (409 INSUFFICIENT_PACKAGING). The dialog names the short material and by how much; record the delivery under Materials first. Unlike the oversell guard, it can't be confirmed past.",
       "Void, Never Delete: Voiding a sale writes SALE_VOID stock and loan ledger entries, keeping the audit trail intact.",
       "Closed Period Lock: Sales created on or before a closed financial lock date cannot be voided or restored.",
     ],
@@ -220,6 +221,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       "Cartons in: production is accepted in cartons only.",
       "Remaining shown three ways: e.g. '12 crt · 15 pkt · 3 pcs' (1 carton = 30 packets, 1 packet = 8 pieces).",
       "Automatic wax use: accepting N cartons consumes N × 7 kg (Normal) or N × 8.5 kg (Plus) of wax.",
+      "Wax Block: accepting stock is refused (409 INSUFFICIENT_WAX) when the wax balance can't cover the wax it uses. Record the wax delivery first.",
       "Statuses: IN_STOCK (> alert level), LOW_STOCK (<= alert level), OUT_OF_STOCK (= 0), NEGATIVE (< 0), and NOT_TRACKED.",
       "Physical Audits: counts record signed differences (e.g. -2 cartons) with operator notes.",
     ],
@@ -272,6 +274,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     keyRules: [
       "Received only: staff record deliveries; consumption is automatic from accepted cartons.",
       "Fixed rule: 200 Normal cartons = 1,400 kg of wax; 100 Plus cartons = 850 kg.",
+      "Alert levels: every material has a low-stock alert level in its own unit (defaults: 10 kg for wax and kir, 20 crt for the carton, 60 pkt for each packet), edited under Settings → Raw materials. Low materials show on the Dashboard, in Stock Health and under the bell.",
       "Wax counts: a count that finds less wax than recorded means wax went into something other than recorded cartons.",
       "Under-production: Analytics → Production compares wax used against wax the produced cartons need, by day, week or month.",
       "Packaging: cartons (crt, one shared by every product) and each product's packet (pkt) are materials too. Sales use them up automatically — 1 crt + 30 pkt per whole carton sold, 1 pkt per loose packet — and voiding a sale gives them back.",
