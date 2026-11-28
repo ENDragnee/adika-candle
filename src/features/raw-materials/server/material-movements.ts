@@ -1,6 +1,10 @@
 import { Prisma, type RawMaterialKind } from "@/generated/prisma/client";
 import { ApplyMaterialDelta } from "@/lib/ledger-balance";
-import { CARTON_MATERIAL_NAME, WAX_MATERIAL_NAME } from "@/lib/packing";
+import {
+  CARTON_MATERIAL_NAME,
+  LEGACY_CARTON_MATERIAL_NAME,
+  WAX_MATERIAL_NAME,
+} from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/server/domain-error";
 
@@ -57,7 +61,7 @@ export async function ConsumeWaxForProduction(
 }
 
 // The one carton material every product shares. Found by kind; a
-// material already named "Carton" is taken over as the carton (so a
+// material already named "crt" or "Carton" is taken over as the carton (so a
 // hand-made catalog row isn't duplicated); created on first use otherwise,
 // like Wax.
 export async function FindCartonMaterial(tx: Tx | typeof prisma) {
@@ -67,7 +71,11 @@ export async function FindCartonMaterial(tx: Tx | typeof prisma) {
   });
   if (existing) return existing;
   const named = await tx.rawMaterial.findFirst({
-    where: { name: { equals: CARTON_MATERIAL_NAME, mode: "insensitive" } },
+    where: {
+      OR: [CARTON_MATERIAL_NAME, LEGACY_CARTON_MATERIAL_NAME].map((name) => ({
+        name: { equals: name, mode: "insensitive" as const },
+      })),
+    },
   });
   if (named) {
     return tx.rawMaterial.update({

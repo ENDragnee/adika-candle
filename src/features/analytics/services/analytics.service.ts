@@ -136,6 +136,7 @@ const PRODUCTION_REPORT_QUERY = /* GraphQL */ `
       materials {
         materialId
         materialName
+        kind
         openingKg
         receivedKg
         consumedKg

@@ -1,4 +1,8 @@
-import type { Prisma, RawMaterialEntryType } from "@/generated/prisma/client";
+import type {
+  Prisma,
+  RawMaterialEntryType,
+  RawMaterialKind,
+} from "@/generated/prisma/client";
 import {
   type CartonSize,
   KG_PER_CARTON,
@@ -126,7 +130,12 @@ export function ComputeProductionReport(input: {
   // The period the tables describe; defaults to the last trend bucket.
   // A custom range passes the whole range here (Epic 22).
   period?: PeriodBounds;
-  materials: { id: string; name: string; balanceKg: Prisma.Decimal }[];
+  materials: {
+    id: string;
+    name: string;
+    kind: RawMaterialKind;
+    balanceKg: Prisma.Decimal;
+  }[];
   products: {
     id: string;
     name: string;
@@ -152,7 +161,7 @@ export function ComputeProductionReport(input: {
       material.name.toLowerCase() === WAX_MATERIAL_NAME.toLowerCase(),
   );
 
-  const materials = input.materials.map((material) => {
+  const materialRows = input.materials.map((material) => {
     const entries = materialEntries.filter(
       (entry) => entry.materialId === material.id,
     );
@@ -163,9 +172,21 @@ export function ComputeProductionReport(input: {
       inPeriod.filter((entry) => entry.type === "RECEIVED"),
       (entry) => entry.quantityKg,
     );
+    // Production use, plus packaging used by sales net of voids
+    // (SALE_VOID gives it back, SALE_RESTORE takes it again).
     const consumed = Sum(
-      inPeriod.filter((entry) => entry.type === "CONSUMED"),
+      inPeriod.filter(
+        (entry) =>
+          entry.type === "CONSUMED" ||
+          entry.type === "SALE_USE" ||
+          entry.type === "SALE_RESTORE",
+      ),
       (entry) => entry.quantityKg,
+    ).minus(
+      Sum(
+        inPeriod.filter((entry) => entry.type === "SALE_VOID"),
+        (entry) => entry.quantityKg,
+      ),
     );
     const adjusted = Sum(
       inPeriod.filter((entry) => entry.type === "ADJUSTMENT"),
@@ -182,6 +203,7 @@ export function ComputeProductionReport(input: {
     return {
       materialId: material.id,
       materialName: material.name,
+      kind: material.kind,
       openingKg: opening.toString(),
       receivedKg: received.toString(),
       consumedKg: consumed.toString(),
@@ -189,6 +211,10 @@ export function ComputeProductionReport(input: {
       closingKg: closing.toString(),
     };
   });
+  // Same Opening/Received/Consumption/Closing table, split: kg materials
+  // (wax, kir) and packaging (crt, pkt — used by sales).
+  const materials = materialRows.filter((row) => row.kind === "GENERAL");
+  const packaging = materialRows.filter((row) => row.kind !== "GENERAL");
 
   const products = input.products.map((product) => {
     const entries = stockEntries.filter(
@@ -296,6 +322,7 @@ export function ComputeProductionReport(input: {
     // Null when there's no Wax material to check against.
     waxCheck: wax ? WaxCheckFor(period) : null,
     materials,
+    packaging,
     products,
     trend,
   };
@@ -318,12 +345,12 @@ export async function BuildProductionReport(
 
   const [materials, products, materialEntries, stockEntries] =
     await Promise.all([
-      // Production draws on general materials (kg) only; packaging is
-      // used by sales and reads on the Materials page instead.
+      // General materials (kg) and packaging (crt, pkt). Carton sorts
+      // before packets (enum order).
       prisma.rawMaterial.findMany({
-        where: { isActive: true, kind: "GENERAL" },
+        where: { isActive: true },
         include: { balance: true },
-        orderBy: { name: "asc" },
+        orderBy: [{ kind: "asc" }, { name: "asc" }],
       }),
       prisma.product.findMany({
         where: { isActive: true },
@@ -331,7 +358,7 @@ export async function BuildProductionReport(
         orderBy: { name: "asc" },
       }),
       prisma.rawMaterialLedgerEntry.findMany({
-        where: { createdAt: { gte: since }, material: { kind: "GENERAL" } },
+        where: { createdAt: { gte: since } },
       }),
       prisma.stockLedgerEntry.findMany({
         where: { createdAt: { gte: since } },
@@ -346,6 +373,7 @@ export async function BuildProductionReport(
     materials: materials.map((material) => ({
       id: material.id,
       name: material.name,
+      kind: material.kind,
       balanceKg: material.balance?.quantityKg ?? ZERO,
     })),
     products: products.map((product) => ({

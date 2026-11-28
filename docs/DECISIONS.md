@@ -12,6 +12,21 @@ undo.
 
 ---
 
+## 2026-11-28 — Packaging in Analytics; materials named by unit
+
+- **Analytics → Production has a Packaging table** next to Raw materials,
+  with the same Opening / Received / Used / Count corrections / Closing
+  columns, in crt and pkt. "Used" is net packaging used by sales
+  (`SALE_USE` + `SALE_RESTORE` − `SALE_VOID`). The report's `packaging`
+  field carries it; `materials` stays kg-only, so the wax check is
+  unchanged.
+- **Packaging materials are named by their unit** (owner's request): the
+  shared carton is "crt" and a product's packet is "<product> pkt"
+  ("Marel pkt"). `pnpm db:seed` renames the earlier "Carton" and
+  "<product> packet" names; a packet renamed by hand is left alone, and a
+  rename that would clash with another material is skipped with a
+  warning.
+
 ## 2026-11-28 — Packaging (cartons and packets) tracked as raw materials
 
 Requested: sales also use up cartons and packets, which should be stocked
@@ -40,7 +55,7 @@ every product. Unit abbreviations are now `crt` and `pkt`.
   carton sold uses 1 crt + 30 pkt; loose packets use only packets — the
   opened carton isn't counted (owner's choice). A fractional carton sale
   (2.5 crt) is 2 crt + 75 pkt.
-- **Every product gets its own packet on creation** ("<product> packet",
+- **Every product gets its own packet on creation** ("<product> pkt",
   editable), or can share an existing one (Marel Normal and Marel Plus in
   one packet). The link is `Product.packetMaterialId`. Renaming a product
   renames its packet only while the packet is its own and still has the
@@ -49,7 +64,8 @@ every product. Unit abbreviations are now `crt` and `pkt`.
   materials; packets are managed from the product page (Packaging card →
   Change packet).
 - **The carton material** is found by kind, else a material already
-  named "Carton" (case-insensitive) is taken over, else it is created —
+  named "crt" or "Carton" (case-insensitive) is taken over, else it is
+  created as "crt" —
   like Wax. `pnpm db:seed` creates it and backfills a packet for every
   existing product.
 

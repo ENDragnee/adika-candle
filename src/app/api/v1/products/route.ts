@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { CanSeeCost } from "@/features/products/cost-access";
-import { ResolvePacket } from "@/features/products/server/product-packet";
 import {
   PINNED_PRODUCT_NAMES,
   PinnedPageWindow,
   SortPinnedFirst,
 } from "@/features/products/product-order";
+import { ResolvePacket } from "@/features/products/server/product-packet";
 import {
   ACTIVE_PRICE_INCLUDE,
   CreateProductInputSchema,

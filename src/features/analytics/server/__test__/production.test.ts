@@ -22,6 +22,7 @@ function Report(input: {
   materialEntries?: MaterialMovement[];
   productBalance?: number;
   materialBalance?: number;
+  packetBalance?: number;
 }) {
   const offset = input.offset ?? 0;
   return ComputeProductionReport({
@@ -29,7 +30,18 @@ function Report(input: {
     periods: BuildPeriodWindow("DAY", NOW, offset),
     offset,
     materials: [
-      { id: "m1", name: "Wax", balanceKg: D(input.materialBalance ?? 0) },
+      {
+        id: "m1",
+        name: "Wax",
+        kind: "GENERAL",
+        balanceKg: D(input.materialBalance ?? 0),
+      },
+      {
+        id: "m2",
+        name: "Candle pkt",
+        kind: "PACKET",
+        balanceKg: D(input.packetBalance ?? 0),
+      },
     ],
     products: [
       {
@@ -117,6 +129,46 @@ describe("ComputeProductionReport", () => {
     expect(row.openingKg).toBe("0");
     expect(row.receivedKg).toBe("100");
     expect(row.closingKg).toBe("100");
+  });
+
+  it("reports packaging apart, with sale use net of voids", () => {
+    // Received 300 pkt; a 60 pkt sale was voided, a 30 pkt sale stands.
+    const report = Report({
+      packetBalance: 270,
+      materialEntries: [
+        {
+          materialId: "m2",
+          type: "RECEIVED",
+          quantityKg: D(300),
+          createdAt: TODAY,
+        },
+        {
+          materialId: "m2",
+          type: "SALE_USE",
+          quantityKg: D(60),
+          createdAt: TODAY,
+        },
+        {
+          materialId: "m2",
+          type: "SALE_VOID",
+          quantityKg: D(60),
+          createdAt: TODAY,
+        },
+        {
+          materialId: "m2",
+          type: "SALE_USE",
+          quantityKg: D(30),
+          createdAt: TODAY,
+        },
+      ],
+    });
+    expect(report.materials.map((row) => row.materialId)).toEqual(["m1"]);
+    const [row] = report.packaging;
+    expect(row.kind).toBe("PACKET");
+    expect(row.openingKg).toBe("0");
+    expect(row.receivedKg).toBe("300");
+    expect(row.consumedKg).toBe("30");
+    expect(row.closingKg).toBe("270");
   });
 });
 

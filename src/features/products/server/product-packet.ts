@@ -9,7 +9,7 @@ import type { PacketChoice } from "../validators/product.schema";
 type Tx = Prisma.TransactionClient;
 
 // The packet material a product is linked to. "New" makes the product its
-// own packet (named "<product> packet" unless a name is typed); "existing"
+// own packet (named "<product> pkt" unless a name is typed); "existing"
 // shares one another product already uses.
 export async function ResolvePacket(
   tx: Tx,
