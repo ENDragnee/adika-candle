@@ -65,6 +65,9 @@ export function useCreateRawMaterial() {
       queryClient.invalidateQueries({
         queryKey: RAW_MATERIAL_BALANCES_QUERY_KEY,
       });
+      // Alert levels feed the bell (["stock", "alerts"]) and Stock Health.
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       toast.success("Material added");
     },
     meta: { errorTitle: "Couldn't add material" },
@@ -87,6 +90,9 @@ export function useUpdateRawMaterial() {
       queryClient.invalidateQueries({
         queryKey: RAW_MATERIAL_BALANCES_QUERY_KEY,
       });
+      // Alert levels feed the bell (["stock", "alerts"]) and Stock Health.
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       toast.success("Material updated");
     },
     meta: { errorTitle: "Couldn't save material" },
@@ -103,6 +109,9 @@ export function useDeactivateRawMaterial() {
       queryClient.invalidateQueries({
         queryKey: RAW_MATERIAL_BALANCES_QUERY_KEY,
       });
+      // Alert levels feed the bell (["stock", "alerts"]) and Stock Health.
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       toast.success("Material deactivated");
     },
     meta: { errorTitle: "Couldn't deactivate material" },

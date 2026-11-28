@@ -19,6 +19,8 @@ export const RawMaterialSchema = z.object({
   // GENERAL is counted in kg, CARTON in crt, PACKET in pkt — see
   // ../material-units.ts.
   kind: RawMaterialKindSchema,
+  // Low-stock alert level in the material's unit. Null = no alert.
+  lowStockThreshold: z.string().nullable(),
   usedBy: UsedBySchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -37,11 +39,19 @@ export const RawMaterialListQuerySchema = z.object({
   kind: z.enum(RAW_MATERIAL_KIND_FILTERS).default("ALL"),
 });
 
+// A low-stock alert level in the material's unit; null clears it.
+const AlertLevelSchema = z.union([
+  z.coerce.number().positive().finite(),
+  z.null(),
+]);
+
 // The catalog only makes general materials (Wax, Kir…). Packets are made
 // with their product, and the one carton material by the seed / first
 // sale.
 export const CreateRawMaterialInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
+  // Omitted = the default for general materials (10 kg); null = no alert.
+  lowStockThreshold: AlertLevelSchema.optional(),
 });
 
 export type CreateRawMaterialInput = z.infer<
@@ -51,6 +61,9 @@ export type CreateRawMaterialInput = z.infer<
 export const UpdateRawMaterialInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120).optional(),
   isActive: z.boolean().optional(),
+  // Explicit null clears the alert; omitted leaves it unchanged. Whole
+  // numbers only for packaging (checked in the route, which knows the kind).
+  lowStockThreshold: AlertLevelSchema.optional(),
 });
 
 export type UpdateRawMaterialInput = z.infer<
@@ -77,6 +90,7 @@ export function ToRawMaterialDTO(
     name: material.name,
     isActive: material.isActive,
     kind: material.kind,
+    lowStockThreshold: material.lowStockThreshold?.toString() ?? null,
     usedBy: material.packetProducts,
     createdAt: material.createdAt.toISOString(),
     updatedAt: material.updatedAt.toISOString(),
@@ -90,6 +104,8 @@ export const RawMaterialBalanceSchema = z.object({
   usedBy: UsedBySchema,
   // In the material's unit: kg, or pieces for packaging.
   quantityKg: z.string(),
+  // Low-stock alert level, same unit. Null = no alert.
+  lowStockThreshold: z.string().nullable(),
   // null means this material has never had a balance row created — i.e. no
   // activity has ever been recorded for it.
   updatedAt: z.iso.datetime().nullable(),
@@ -129,6 +145,7 @@ export function ToRawMaterialBalanceDTO(
     kind: material.kind,
     usedBy: material.packetProducts,
     quantityKg: (material.balance?.quantityKg ?? 0).toString(),
+    lowStockThreshold: material.lowStockThreshold?.toString() ?? null,
     updatedAt: material.balance?.updatedAt.toISOString() ?? null,
   };
 }

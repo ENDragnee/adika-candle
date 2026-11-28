@@ -18,6 +18,15 @@ export const MATERIAL_KIND_META: Record<
   PACKET: { label: "Packet", unit: "pkt", unitLabel: "packets", whole: true },
 };
 
+// The low-stock alert level a material starts with, in its own unit
+// (owner's call, 2026-11-28): 10 kg for general materials (Wax, Kir),
+// 20 crt for the shared carton, 60 pkt for each packet.
+export const DEFAULT_MATERIAL_ALERT_LEVEL: Record<RawMaterialKind, number> = {
+  GENERAL: 10,
+  CARTON: 20,
+  PACKET: 60,
+};
+
 export function IsPackaging(kind: RawMaterialKind): boolean {
   return kind !== "GENERAL";
 }

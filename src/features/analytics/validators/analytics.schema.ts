@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RAW_MATERIAL_KINDS } from "@/features/raw-materials/material-units";
 
 export const StockStatusSchema = z.enum([
   "NEGATIVE",
@@ -59,6 +60,8 @@ export const AttentionKindSchema = z.enum([
   "NO_PRICE",
   "NO_COST",
   "NEGATIVE_MATERIAL",
+  "OUT_OF_MATERIAL",
+  "LOW_MATERIAL",
   "STALE_DEBT",
 ]);
 export type AttentionKind = z.infer<typeof AttentionKindSchema>;
@@ -69,7 +72,10 @@ export const AttentionItemSchema = z.object({
   severity: z.enum(["critical", "warning", "info"]),
   subjectName: z.string(),
   href: z.string(),
-  quantityKg: z.string().nullable(),
+  // Raw materials: quantity and alert level in the material's unit.
+  materialKind: z.enum(RAW_MATERIAL_KINDS).nullable(),
+  materialQuantity: z.string().nullable(),
+  materialThreshold: z.string().nullable(),
   quantityCartons: z.string().nullable(),
   thresholdCartons: z.string().nullable(),
   daysOfCover: z.string().nullable(),
@@ -267,10 +273,22 @@ export type StockHealthRowDTO = z.infer<typeof StockHealthRowSchema>;
 
 export type StockHealthBucketDTO = StockStatusBucketDTO;
 
+export const MaterialHealthRowSchema = z.object({
+  materialId: z.string(),
+  materialName: z.string(),
+  kind: z.enum(RAW_MATERIAL_KINDS),
+  // Both in the material's unit (kg, crt or pkt).
+  quantity: z.string(),
+  threshold: z.string().nullable(),
+  status: StockStatusSchema,
+});
+export type MaterialHealthRowDTO = z.infer<typeof MaterialHealthRowSchema>;
+
 export const StockHealthSchema = z.object({
   windowDays: z.number().int(),
   distribution: z.array(StockStatusBucketSchema),
   rows: z.array(StockHealthRowSchema),
+  materials: z.array(MaterialHealthRowSchema),
 });
 export type StockHealthDTO = z.infer<typeof StockHealthSchema>;
 

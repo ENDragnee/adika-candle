@@ -169,9 +169,11 @@ model Product {
   cartonSize           CartonSize                   @default(NORMAL)
   categoryId           String
   category             Category                     @relation(fields: [categoryId], references: [id])
-  // Manager-editable, nullable opt-in per product (Epic 8). Null means no
-  // alert is ever raised for this product — there is no global default
-  // threshold. See docs/DECISIONS.md, "Epic 8 decisions".
+  // Manager-editable per product (Epic 8). Null means no alert is ever
+  // raised for this product. New products start at 2 crt
+  // (DEFAULT_LOW_STOCK_CARTONS) and the seed backfills that once — see
+  // docs/DECISIONS.md, 2026-11-28 "Low-stock alerts on every product and
+  // material".
   lowStockThresholdKg  Decimal?
   prices               Price[]
   costs                Cost[]
@@ -325,6 +327,10 @@ model RawMaterial {
   name                 String                       @unique
   isActive             Boolean                      @default(true)
   kind                 RawMaterialKind              @default(GENERAL)
+  // Low-stock alert level in the material's own unit (kg, crt or pkt —
+  // src/features/raw-materials/material-units.ts). Null = no alert. New
+  // materials start at DEFAULT_MATERIAL_ALERT_LEVEL for their kind.
+  lowStockThreshold    Decimal?
   balance              RawMaterialBalance?
   ledgerEntries        RawMaterialLedgerEntry[]
   materialRequirements ProductMaterialRequirement[]

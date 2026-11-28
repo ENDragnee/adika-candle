@@ -7,6 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { BalanceHistoryChart } from "@/features/analytics/components/balance-history-chart";
+import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
+import { NeedsStockAttention } from "@/features/stock/stock-status";
 import { FormatRelative } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -18,6 +20,7 @@ import {
   useRawMaterial,
   useRawMaterialBalances,
 } from "../hooks/use-raw-materials";
+import { ClassifyMaterial } from "../material-status";
 import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
 import { MaterialLedger } from "./material-ledger";
 
@@ -58,11 +61,15 @@ export function MaterialDetail({
   const quantity = Number(balance.quantityKg);
   const kind = balance.kind;
   const meta = MATERIAL_KIND_META[kind];
+  const status = ClassifyMaterial(
+    balance.quantityKg,
+    balance.lowStockThreshold,
+  );
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-md">
+        <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-xl sm:grid-cols-3">
           <Card size="sm">
             <CardContent className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">On hand</span>
@@ -86,6 +93,21 @@ export function MaterialDetail({
                   ? FormatRelative(balance.updatedAt)
                   : "None yet"}
               </span>
+            </CardContent>
+          </Card>
+          <Card size="sm">
+            <CardContent className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">Alert level</span>
+              <span className="text-lg font-semibold tabular-nums">
+                {balance.lowStockThreshold === null
+                  ? "Not set"
+                  : FormatMaterialQuantity(balance.lowStockThreshold, kind)}
+              </span>
+              {NeedsStockAttention(status) && (
+                <span className="self-start">
+                  <StockStatusBadge status={status} />
+                </span>
+              )}
             </CardContent>
           </Card>
         </div>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DEFAULT_MATERIAL_ALERT_LEVEL } from "@/features/raw-materials/material-units";
 import {
   CreateRawMaterialInputSchema,
   MATERIAL_USED_BY_INCLUDE,
@@ -62,7 +63,13 @@ export const POST = CreateApiRoute({
   handler: async (body) => {
     try {
       const material = await prisma.rawMaterial.create({
-        data: body,
+        data: {
+          ...body,
+          lowStockThreshold:
+            body.lowStockThreshold === undefined
+              ? DEFAULT_MATERIAL_ALERT_LEVEL.GENERAL
+              : body.lowStockThreshold,
+        },
         include: MATERIAL_USED_BY_INCLUDE,
       });
       return ToRawMaterialDTO(material);

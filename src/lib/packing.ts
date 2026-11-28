@@ -30,6 +30,15 @@ export const CARTON_SIZE_META: Record<
   PLUS: { label: "Plus", description: "8.5 kg of wax per carton" },
 };
 
+// Every product's default low-stock alert level (owner's call,
+// 2026-11-28): 2 cartons, stored in kg like every stock figure — 14 kg
+// for Normal, 17 kg for Plus.
+export const DEFAULT_LOW_STOCK_CARTONS = 2;
+
+export function DefaultLowStockThresholdKg(size: CartonSize): number {
+  return CartonsToKg(DEFAULT_LOW_STOCK_CARTONS, size);
+}
+
 // The raw material production draws from (matched case-insensitively).
 export const WAX_MATERIAL_NAME = "Wax";
 

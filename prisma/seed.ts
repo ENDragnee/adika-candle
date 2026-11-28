@@ -1,8 +1,13 @@
+import {
+  DEFAULT_MATERIAL_ALERT_LEVEL,
+  RAW_MATERIAL_KINDS,
+} from "@/features/raw-materials/material-units";
 import { FindCartonMaterial } from "@/features/raw-materials/server/material-movements";
 import { auth } from "@/lib/auth";
 import { GenerateCode } from "@/lib/generate-code";
 import {
   CARTON_MATERIAL_NAME,
+  DefaultLowStockThresholdKg,
   DefaultPacketName,
   LegacyPacketName,
 } from "@/lib/packing";
@@ -192,7 +197,7 @@ async function seedRawMaterials() {
     await prisma.rawMaterial.upsert({
       where: { name },
       update: {},
-      create: { name },
+      create: { name, lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.GENERAL },
     });
   }
 }
@@ -229,7 +234,13 @@ async function seedCandleCatalog() {
     const sku = GenerateCode();
     if (!sku) throw new Error(`Couldn't generate a SKU for ${name}`);
     await prisma.product.create({
-      data: { name, sku, cartonSize, categoryId: category.id },
+      data: {
+        name,
+        sku,
+        cartonSize,
+        categoryId: category.id,
+        lowStockThresholdKg: DefaultLowStockThresholdKg(cartonSize),
+      },
     });
   }
 }
@@ -277,12 +288,59 @@ async function seedPackaging() {
     }
     const packet =
       existing ??
-      (await prisma.rawMaterial.create({ data: { name, kind: "PACKET" } }));
+      (await prisma.rawMaterial.create({
+        data: {
+          name,
+          kind: "PACKET",
+          lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.PACKET,
+        },
+      }));
     await prisma.product.update({
       where: { id: product.id },
       data: { packetMaterialId: packet.id },
     });
   }
+}
+
+// Low-stock alert defaults (owner's call, 2026-11-28): 2 crt for every
+// product, 10 kg for general materials (Wax, Kir), 20 crt for the shared
+// carton, 60 pkt for each packet. Only fills levels that were never set,
+// and only once — a marker row records the backfill, so a level someone
+// clears afterwards ("no alert") isn't put back by the next seed. New
+// products and materials get these defaults when they are created.
+const ALERT_DEFAULTS_MARKER = "seed:low-stock-alert-defaults";
+
+async function seedLowStockAlertDefaults() {
+  const done = await prisma.systemSetting.findUnique({
+    where: { key: ALERT_DEFAULTS_MARKER },
+  });
+  if (done) return;
+
+  const products = await prisma.product.findMany({
+    where: { lowStockThresholdKg: null },
+    select: { id: true, cartonSize: true },
+  });
+  for (const product of products) {
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        lowStockThresholdKg: DefaultLowStockThresholdKg(product.cartonSize),
+      },
+    });
+  }
+  for (const kind of RAW_MATERIAL_KINDS) {
+    await prisma.rawMaterial.updateMany({
+      where: { kind, lowStockThreshold: null },
+      data: { lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL[kind] },
+    });
+  }
+
+  await prisma.systemSetting.create({
+    data: {
+      key: ALERT_DEFAULTS_MARKER,
+      value: { appliedAt: new Date().toISOString() },
+    },
+  });
 }
 
 // Material names are unique; a rename that would clash is skipped with a
@@ -361,6 +419,7 @@ async function main() {
   await seedCustomers();
   await seedCandleCatalog();
   await seedPackaging();
+  await seedLowStockAlertDefaults();
 
   // One Admin, one Manager and one Inventory Manager account. The defaults
   // are dev credentials; set SEED_ADMIN_* / SEED_MANAGER_* /

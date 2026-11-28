@@ -53,18 +53,72 @@ import {
   useUpdateRawMaterial,
 } from "../hooks/use-raw-materials";
 import { MATERIAL_KIND_BADGE } from "../labels";
+import {
+  DEFAULT_MATERIAL_ALERT_LEVEL,
+  FormatMaterialQuantity,
+  MATERIAL_KIND_META,
+  type RawMaterialKind,
+} from "../material-units";
 import type { RawMaterialDTO } from "../validators/raw-material.schema";
+
+// The low-stock alert level, in the material's own unit. Empty means no
+// alert. Packaging is counted whole, so its level is too.
+function AlertLevelField({
+  id,
+  kind,
+  value,
+  onChange,
+}: {
+  id: string;
+  kind: RawMaterialKind;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const meta = MATERIAL_KIND_META[kind];
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        Low-stock alert level ({meta.unit})
+      </label>
+      <Input
+        id={id}
+        type="number"
+        min="0"
+        step={meta.whole ? "1" : "any"}
+        inputMode={meta.whole ? "numeric" : "decimal"}
+        placeholder="No alert"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <p className="text-xs text-muted-foreground">
+        An alert shows on the Dashboard and the bell once fewer than this many{" "}
+        {meta.unitLabel} are on hand. Leave empty for no alert.
+      </p>
+    </div>
+  );
+}
+
+function ParseAlertLevel(value: string): number | null {
+  return value.trim() ? Number(value) : null;
+}
 
 function CreateMaterialForm({ onSuccess }: { onSuccess: () => void }) {
   const [name, setName] = useState("");
+  const [alertLevel, setAlertLevel] = useState(
+    String(DEFAULT_MATERIAL_ALERT_LEVEL.GENERAL),
+  );
   const createMaterial = useCreateRawMaterial();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    await createMaterial.mutateAsync({ name });
+    await createMaterial.mutateAsync({
+      name,
+      lowStockThreshold: ParseAlertLevel(alertLevel),
+    });
 
     setName("");
+    setAlertLevel(String(DEFAULT_MATERIAL_ALERT_LEVEL.GENERAL));
     onSuccess();
   }
 
@@ -82,6 +136,12 @@ function CreateMaterialForm({ onSuccess }: { onSuccess: () => void }) {
           required
         />
       </div>
+      <AlertLevelField
+        id="new-material-alert-level"
+        kind="GENERAL"
+        value={alertLevel}
+        onChange={setAlertLevel}
+      />
       <Button
         loading={createMaterial.isPending}
         type="submit"
@@ -101,6 +161,11 @@ function EditMaterialForm({
   onSuccess: () => void;
 }) {
   const [name, setName] = useState(material.name);
+  const [alertLevel, setAlertLevel] = useState(
+    material.lowStockThreshold === null
+      ? ""
+      : String(Number(material.lowStockThreshold)),
+  );
   const updateMaterial = useUpdateRawMaterial();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -108,7 +173,7 @@ function EditMaterialForm({
 
     await updateMaterial.mutateAsync({
       id: material.id,
-      input: { name },
+      input: { name, lowStockThreshold: ParseAlertLevel(alertLevel) },
     });
     onSuccess();
   }
@@ -126,6 +191,12 @@ function EditMaterialForm({
           required
         />
       </div>
+      <AlertLevelField
+        id="edit-material-alert-level"
+        kind={material.kind}
+        value={alertLevel}
+        onChange={setAlertLevel}
+      />
       <Button
         loading={updateMaterial.isPending}
         type="submit"
@@ -172,6 +243,11 @@ function MaterialRow({ material }: { material: RawMaterialDTO }) {
         <ToneBadge tone={MATERIAL_KIND_BADGE[material.kind].tone}>
           {MATERIAL_KIND_BADGE[material.kind].label}
         </ToneBadge>
+      </TableCell>
+      <TableCell className="tabular-nums text-muted-foreground">
+        {material.lowStockThreshold === null
+          ? "Not set"
+          : FormatMaterialQuantity(material.lowStockThreshold, material.kind)}
       </TableCell>
       <TableCell>{material.isActive ? "Active" : "Inactive"}</TableCell>
       <TableCell>
@@ -243,7 +319,7 @@ export function MaterialManager() {
   usePageHeader({
     title: "Raw materials",
     description:
-      "Production inputs (wax, kir) in kg, and packaging: the shared carton (crt) and each product's packet (pkt). Packets are made with their product — add or change one from the product's page. Deactivating a material hides it from new deliveries without deleting its history.",
+      "Production inputs (wax, kir) in kg, and packaging: the shared carton (crt) and each product's packet (pkt). Packets are made with their product — add or change one from the product's page. Each material has a low-stock alert level in its own unit. Deactivating a material hides it from new deliveries without deleting its history.",
   });
   const pager = usePagination();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -269,7 +345,7 @@ export function MaterialManager() {
         </Dialog>
       </div>
       {isLoading ? (
-        <TableSkeleton columns={4} mobileCard={false} />
+        <TableSkeleton columns={5} mobileCard={false} />
       ) : (
         <>
           <TableContainer>
@@ -278,6 +354,7 @@ export function MaterialManager() {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="bg-muted/50">Name</TableHead>
                   <TableHead className="bg-muted/50">Type</TableHead>
+                  <TableHead className="bg-muted/50">Alert level</TableHead>
                   <TableHead className="bg-muted/50">Status</TableHead>
                   <TableHead className="bg-muted/50">Actions</TableHead>
                 </TableRow>
@@ -290,7 +367,7 @@ export function MaterialManager() {
                 ) : (
                   <TableRow className="hover:bg-transparent">
                     <TableCell
-                      colSpan={4}
+                      colSpan={5}
                       className="h-24 text-center text-muted-foreground"
                     >
                       No raw materials yet.

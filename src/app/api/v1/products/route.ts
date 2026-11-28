@@ -16,6 +16,7 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import { CreateApiRoute } from "@/lib/api-handlers/rest.handler";
 import { GenerateCode } from "@/lib/generate-code";
+import { DefaultLowStockThresholdKg } from "@/lib/packing";
 import {
   BuildPaginationMeta,
   PaginatedResponseSchema,
@@ -137,6 +138,8 @@ export const POST = CreateApiRoute({
               name: body.name,
               categoryId: body.categoryId,
               cartonSize: body.cartonSize,
+              // Every product starts with the 2 crt alert level.
+              lowStockThresholdKg: DefaultLowStockThresholdKg(body.cartonSize),
               sku: GenerateSku(),
               packetMaterialId: packet.id,
             },

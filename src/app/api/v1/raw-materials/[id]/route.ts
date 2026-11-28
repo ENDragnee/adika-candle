@@ -68,6 +68,26 @@ export const PATCH = CreateApiRoute<
     changes: { ...body },
   }),
   handler: async (body, _session, params) => {
+    // Packaging is counted in whole cartons and packets, so its alert
+    // level is too.
+    if (
+      typeof body.lowStockThreshold === "number" &&
+      !Number.isInteger(body.lowStockThreshold)
+    ) {
+      const existing = await prisma.rawMaterial.findUnique({
+        where: { id: params?.id },
+        select: { kind: true },
+      });
+      if (existing && existing.kind !== "GENERAL") {
+        return NextResponse.json(
+          {
+            error: "Set a packaging alert level in whole numbers",
+            code: "WHOLE_NUMBER_REQUIRED",
+          },
+          { status: 400 },
+        );
+      }
+    }
     // An active product still sold in this packet would keep using it up
     // on every sale, so a packet in use can't be switched off.
     if (body.isActive === false) {

@@ -10,7 +10,8 @@ import {
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { ToneColor } from "@/components/ui/tone-badge";
-import { FormatDate, FormatKg, FormatMoney, FormatNumber } from "@/lib/format";
+import { FormatMaterialQuantity } from "@/features/raw-materials/material-units";
+import { FormatDate, FormatMoney, FormatNumber } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
 import type {
   AttentionItemDTO,
@@ -25,6 +26,11 @@ const SEVERITY_META: Record<
   warning: { icon: WarningIcon, tone: "warning", label: "Soon" },
   info: { icon: InfoIcon, tone: "info", label: "FYI" },
 };
+
+// A material figure in its own unit (kg, crt or pkt).
+function MaterialAmount(value: string | null, item: AttentionItemDTO) {
+  return FormatMaterialQuantity(value, item.materialKind ?? "GENERAL");
+}
 
 // One sentence per kind, written here (not on the server) so every number
 // goes through the shared formatters. `action` names the fix the link
@@ -54,8 +60,18 @@ const COPY: Record<
   }),
   NEGATIVE_MATERIAL: (item) => ({
     title: `${item.subjectName} shows negative stock`,
-    detail: `Recorded balance is ${FormatKg(item.quantityKg)}. A stock count will correct it.`,
+    detail: `Recorded balance is ${MaterialAmount(item.materialQuantity, item)}. A stock count will correct it.`,
     action: "Count stock",
+  }),
+  OUT_OF_MATERIAL: (item) => ({
+    title: `${item.subjectName} has run out`,
+    detail: "Nothing on hand — record a delivery.",
+    action: "View material",
+  }),
+  LOW_MATERIAL: (item) => ({
+    title: `${item.subjectName} is running low`,
+    detail: `${MaterialAmount(item.materialQuantity, item)} left, below the ${MaterialAmount(item.materialThreshold, item)} alert level.`,
+    action: "View material",
   }),
   NO_PRICE: (item) => ({
     title: `${item.subjectName} has no price`,

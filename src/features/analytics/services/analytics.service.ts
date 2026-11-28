@@ -58,7 +58,9 @@ const MANAGER_DASHBOARD_QUERY = /* GraphQL */ `
         severity
         subjectName
         href
-        quantityKg
+        materialKind
+        materialQuantity
+        materialThreshold
         quantityCartons
         thresholdCartons
         daysOfCover
@@ -285,6 +287,14 @@ const STOCK_HEALTH_QUERY = /* GraphQL */ `
         status
         averageDailySalesCartons
         daysOfCover
+      }
+      materials {
+        materialId
+        materialName
+        kind
+        quantity
+        threshold
+        status
       }
     }
   }
