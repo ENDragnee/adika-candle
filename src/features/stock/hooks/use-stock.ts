@@ -1,9 +1,15 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { PaginationParams } from "@/lib/pagination";
-import { InvalidateLedgerQueries } from "@/lib/query-invalidation";
+import type { Paginated, PaginationParams } from "@/lib/pagination";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import type { ProductStockCountInput } from "@/lib/schemas/stock-count.schema";
 import {
   AcceptStock,
@@ -13,26 +19,39 @@ import {
   RecordStockCount,
   type StockBalancesQueryParams,
 } from "../services/stock.service";
-import type { AcceptStockInput } from "../validators/stock.schema";
-
-export const STOCK_BALANCES_QUERY_KEY = ["stock", "balances"] as const;
-export const stockBalancesQueryKey = (params: StockBalancesQueryParams) =>
-  ["stock", "balances", params] as const;
-export const stockLedgerQueryKey = (
-  productId: string,
-  params: PaginationParams = {},
-) => ["stock", "ledger", productId, params] as const;
+import type {
+  AcceptStockInput,
+  StockBalanceDTO,
+} from "../validators/stock.schema";
 
 export function useStockBalances(params: StockBalancesQueryParams = {}) {
   return useQuery({
-    queryKey: stockBalancesQueryKey(params),
+    queryKey: qk.stock.balances(params),
     queryFn: () => FetchStockBalances(params),
+    // Lists keep their rows while the next page loads; a lookup for one
+    // product never shows another product's stock in the meantime.
+    placeholderData: params.productId ? undefined : keepPreviousData,
+  });
+}
+
+function SelectFirst(page: Paginated<StockBalanceDTO>): StockBalanceDTO | null {
+  return page.data[0] ?? null;
+}
+
+// One product's balance row (the Record Sale dialog). Off until a product
+// is picked — before, an empty pick fetched every balance.
+export function useStockBalance(productId: string) {
+  return useQuery({
+    queryKey: qk.stock.balances({ productId }),
+    queryFn: () => FetchStockBalances({ productId }),
+    enabled: Boolean(productId),
+    select: SelectFirst,
   });
 }
 
 export function useStockSummary() {
   return useQuery({
-    queryKey: ["stock", "summary"],
+    queryKey: qk.stock.summary,
     queryFn: FetchStockSummary,
   });
 }
@@ -42,8 +61,9 @@ export function useProductLedger(
   params: PaginationParams = {},
 ) {
   return useQuery({
-    queryKey: stockLedgerQueryKey(productId, params),
+    queryKey: qk.stock.ledger(productId, params),
     queryFn: () => FetchProductLedger(productId, params),
+    placeholderData: keepPreviousData,
     enabled: Boolean(productId),
   });
 }
@@ -54,7 +74,7 @@ export function useAcceptStock() {
   return useMutation({
     mutationFn: (input: AcceptStockInput) => AcceptStock(input),
     onSuccess: () => {
-      InvalidateLedgerQueries(queryClient);
+      Invalidate(queryClient, "production");
       toast.success("Stock accepted");
     },
     // AcceptStockForm shows INSUFFICIENT_WAX inline and toasts the rest.
@@ -69,7 +89,7 @@ export function useRecordStockCount(productId: string) {
     mutationFn: (input: ProductStockCountInput) =>
       RecordStockCount(productId, input),
     onSuccess: () => {
-      InvalidateLedgerQueries(queryClient);
+      Invalidate(queryClient, "production");
       toast.success("Stock count recorded");
     },
     meta: { errorTitle: "Couldn't record the stock count" },

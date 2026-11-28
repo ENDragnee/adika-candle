@@ -1,7 +1,14 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateCustomer,
   type CustomersQueryParams,
@@ -14,21 +21,18 @@ import type {
   UpdateCustomerInput,
 } from "../validators/customer.schema";
 
-export const CUSTOMERS_QUERY_KEY = ["customers"] as const;
-export const customersQueryKey = (params: CustomersQueryParams) =>
-  ["customers", params] as const;
-export const customerQueryKey = (id: string) => ["customers", id] as const;
-
 export function useCustomers(params: CustomersQueryParams = {}) {
   return useQuery({
-    queryKey: customersQueryKey(params),
+    queryKey: qk.customers.list(params),
     queryFn: () => FetchCustomers(params),
+    // The customer search keeps its last results while the next load.
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useCustomer(id: string) {
   return useQuery({
-    queryKey: customerQueryKey(id),
+    queryKey: qk.customers.detail(id),
     queryFn: () => FetchCustomer(id),
     enabled: Boolean(id),
   });
@@ -40,7 +44,7 @@ export function useCreateCustomer() {
   return useMutation({
     mutationFn: (input: CreateCustomerInput) => CreateCustomer(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CUSTOMERS_QUERY_KEY });
+      Invalidate(queryClient, "customer");
       toast.success("Customer added");
     },
     meta: { errorTitle: "Couldn't add customer" },
@@ -53,8 +57,7 @@ export function useUpdateCustomer(id: string) {
   return useMutation({
     mutationFn: (input: UpdateCustomerInput) => UpdateCustomer(id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CUSTOMERS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: customerQueryKey(id) });
+      Invalidate(queryClient, "customer");
       toast.success("Customer updated");
     },
     meta: { errorTitle: "Couldn't save customer" },

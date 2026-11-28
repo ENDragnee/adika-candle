@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useProducts } from "@/features/products/hooks/use-products";
+import { useActiveProducts } from "@/features/products/hooks/use-products";
 import {
   ReadShortage,
   type ShortageInfo,
@@ -27,11 +27,8 @@ import { useAcceptStock } from "../hooks/use-stock";
 // refuses it (409 INSUFFICIENT_WAX) when the Wax balance can't cover
 // it; the reason shows here until the product or cartons change.
 export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
-  const { data: productsResult, isLoading: productsLoading } = useProducts({
-    pageSize: MAX_PAGE_SIZE,
-  });
-  const activeProducts =
-    productsResult?.data.filter((product) => product.isActive) ?? [];
+  const { data: activeProducts = [], isLoading: productsLoading } =
+    useActiveProducts({ pageSize: MAX_PAGE_SIZE });
 
   const [productId, setProductId] = useState("");
   const [cartons, setCartons] = useState("");
@@ -136,7 +133,11 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
         }
         className="mt-1"
       >
-        {acceptStock.isPending ? "Accepting…" : "Accept stock"}
+        {acceptStock.isPaused
+          ? "Waiting for connection…"
+          : acceptStock.isPending
+            ? "Accepting…"
+            : "Accept stock"}
       </Button>
     </form>
   );

@@ -18,12 +18,10 @@ import { BalancePreview } from "./balance-preview";
 // docs/epics/05-customers-loans.md's "type-conditional permission check".
 export function ManualAdjustmentForm({
   accountId,
-  customerId,
   currentBalance,
   onSuccess,
 }: {
   accountId: string;
-  customerId: string;
   currentBalance?: string;
   onSuccess: () => void;
 }) {
@@ -32,7 +30,7 @@ export function ManualAdjustmentForm({
   );
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const createTransaction = useCreateLoanTransaction(accountId, customerId);
+  const createTransaction = useCreateLoanTransaction(accountId);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

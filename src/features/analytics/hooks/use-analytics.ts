@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { qk } from "@/lib/query-keys";
 import {
   type DateRangeArgs,
   FetchBestSellers,
@@ -11,14 +12,9 @@ import {
 } from "../services/analytics.service";
 import type { ReportGranularity } from "../validators/analytics.schema";
 
-export const MANAGER_DASHBOARD_QUERY_KEY = [
-  "analytics",
-  "manager-dashboard",
-] as const;
-
 export function useManagerDashboard() {
   return useQuery({
-    queryKey: MANAGER_DASHBOARD_QUERY_KEY,
+    queryKey: qk.analytics.dashboard,
     queryFn: FetchManagerDashboard,
   });
 }
@@ -34,33 +30,27 @@ export function useProductionReport(
   range: DateRangeArgs = {},
 ) {
   return useQuery({
-    queryKey: [
-      "analytics",
-      "production-report",
-      granularity,
-      offset,
-      range,
-    ] as const,
+    queryKey: qk.analytics.production(granularity, offset, range),
     queryFn: () => FetchProductionReport(granularity, offset, range),
     enabled,
     // Keep the previous period on screen while the next one loads, so
     // stepping through periods doesn't flash a skeleton.
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useProfitability(range: DateRangeArgs, enabled: boolean) {
   return useQuery({
-    queryKey: ["analytics", "profitability", range] as const,
+    queryKey: qk.analytics.profitability(range),
     queryFn: () => FetchProfitability(range),
     enabled,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useStockHealth(enabled: boolean) {
   return useQuery({
-    queryKey: ["analytics", "stock-health"] as const,
+    queryKey: qk.analytics.stockHealth,
     queryFn: () => FetchStockHealth(),
     enabled,
   });
@@ -68,9 +58,9 @@ export function useStockHealth(enabled: boolean) {
 
 export function useBestSellers(range: DateRangeArgs, enabled: boolean) {
   return useQuery({
-    queryKey: ["analytics", "best-sellers", range] as const,
+    queryKey: qk.analytics.bestSellers(range),
     queryFn: () => FetchBestSellers(range),
     enabled,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   });
 }

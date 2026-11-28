@@ -1,7 +1,15 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { Paginated } from "@/lib/pagination";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateProduct,
   FetchProduct,
@@ -11,24 +19,36 @@ import {
 } from "../services/product.service";
 import type {
   CreateProductInput,
+  ProductDTO,
   UpdateProductInput,
 } from "../validators/product.schema";
 
-export const PRODUCTS_QUERY_KEY = ["products"] as const;
-export const productsQueryKey = (params: ProductsQueryParams) =>
-  ["products", params] as const;
-export const productQueryKey = (id: string) => ["products", id] as const;
+// Module-level, so React Query only re-runs it when the data changes.
+function SelectActive(page: Paginated<ProductDTO>): ProductDTO[] {
+  return page.data.filter((product) => product.isActive);
+}
 
 export function useProducts(params: ProductsQueryParams = {}) {
   return useQuery({
-    queryKey: productsQueryKey(params),
+    queryKey: qk.products.list(params),
     queryFn: () => FetchProducts(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// The Record Sale and Accept Stock pickers: active products only. Same
+// query (and cache) as useProducts with the same params.
+export function useActiveProducts(params: ProductsQueryParams = {}) {
+  return useQuery({
+    queryKey: qk.products.list(params),
+    queryFn: () => FetchProducts(params),
+    select: SelectActive,
   });
 }
 
 export function useProduct(id: string) {
   return useQuery({
-    queryKey: productQueryKey(id),
+    queryKey: qk.products.detail(id),
     queryFn: () => FetchProduct(id),
     enabled: Boolean(id),
   });
@@ -40,10 +60,8 @@ export function useCreateProduct() {
   return useMutation({
     mutationFn: (input: CreateProductInput) => CreateProduct(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
-      // Creating or renaming a product makes or renames its packet.
-      queryClient.invalidateQueries({ queryKey: ["raw-materials"] });
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      // Creating a product makes its packet and alert level.
+      Invalidate(queryClient, "product");
       toast.success("Product added");
     },
     meta: { errorTitle: "Couldn't add product" },
@@ -56,13 +74,9 @@ export function useUpdateProduct(id: string) {
   return useMutation({
     mutationFn: (input: UpdateProductInput) => UpdateProduct(id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
-      // Creating or renaming a product makes or renames its packet.
-      queryClient.invalidateQueries({ queryKey: ["raw-materials"] });
-      queryClient.invalidateQueries({ queryKey: productQueryKey(id) });
-      // The alert level feeds stock lists, alerts and Stock Health.
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      // Renaming a product renames its packet; its alert level feeds
+      // stock lists, alerts and Stock Health.
+      Invalidate(queryClient, "product");
       toast.success("Product updated");
     },
     meta: { errorTitle: "Couldn't save product" },

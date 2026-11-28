@@ -7,9 +7,9 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { customerQueryKey } from "@/features/customers/hooks/use-customers";
 import type { PaginationParams } from "@/lib/pagination";
-import { InvalidateLedgerQueries } from "@/lib/query-invalidation";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateLoanTransaction,
   FetchLoanAccounts,
@@ -18,17 +18,9 @@ import {
 } from "../services/loan.service";
 import type { CreateLoanTransactionInput } from "../validators/loan.schema";
 
-export const LOAN_ACCOUNTS_QUERY_KEY = ["loans", "accounts"] as const;
-export const loanAccountsQueryKey = (params: LoanAccountsQueryParams) =>
-  ["loans", "accounts", params] as const;
-export const loanTransactionsQueryKey = (
-  accountId: string,
-  params: PaginationParams = {},
-) => ["loans", "transactions", accountId, params] as const;
-
 export function useLoanAccounts(params: LoanAccountsQueryParams = {}) {
   return useQuery({
-    queryKey: loanAccountsQueryKey(params),
+    queryKey: qk.loans.accounts(params),
     queryFn: () => FetchLoanAccounts(params),
     placeholderData: keepPreviousData,
   });
@@ -39,26 +31,21 @@ export function useLoanTransactions(
   params: PaginationParams = {},
 ) {
   return useQuery({
-    queryKey: loanTransactionsQueryKey(accountId, params),
+    queryKey: qk.loans.transactions(accountId, params),
     queryFn: () => FetchLoanTransactions(accountId, params),
+    placeholderData: keepPreviousData,
     enabled: Boolean(accountId),
   });
 }
 
-export function useCreateLoanTransaction(
-  accountId: string,
-  customerId: string,
-) {
+export function useCreateLoanTransaction(accountId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: CreateLoanTransactionInput) =>
       CreateLoanTransaction(accountId, input),
     onSuccess: () => {
-      InvalidateLedgerQueries(queryClient);
-      queryClient.invalidateQueries({
-        queryKey: customerQueryKey(customerId),
-      });
+      Invalidate(queryClient, "loan");
       toast.success("Saved to the customer's account");
     },
     meta: { errorTitle: "Couldn't record loan activity" },

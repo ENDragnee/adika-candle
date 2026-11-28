@@ -19,12 +19,10 @@ import { BalancePreview } from "./balance-preview";
 // docs/DECISIONS.md "Loan repayment with no attached sale".
 export function RepaymentForm({
   accountId,
-  customerId,
   currentBalance,
   onSuccess,
 }: {
   accountId: string;
-  customerId: string;
   // Shown with a before → after preview when provided.
   currentBalance?: string;
   onSuccess: () => void;
@@ -34,7 +32,7 @@ export function RepaymentForm({
   >("REPAYMENT_RECEIVED");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const createTransaction = useCreateLoanTransaction(accountId, customerId);
+  const createTransaction = useCreateLoanTransaction(accountId);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

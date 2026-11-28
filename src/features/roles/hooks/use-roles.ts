@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Invalidate } from "@/lib/query-invalidation";
+import { qk } from "@/lib/query-keys";
 import {
   CreateRole,
   DeleteRole,
@@ -14,10 +16,8 @@ import type {
   UpdateRoleInput,
 } from "../validators/role.schema";
 
-export const ROLES_QUERY_KEY = ["roles"] as const;
-
 export function useRoles() {
-  return useQuery({ queryKey: ROLES_QUERY_KEY, queryFn: FetchRoles });
+  return useQuery({ queryKey: qk.roles.all, queryFn: FetchRoles });
 }
 
 export function useUpdateRolePermissions(roleId: string) {
@@ -27,7 +27,7 @@ export function useUpdateRolePermissions(roleId: string) {
     mutationFn: (permissionIds: string[]) =>
       UpdateRolePermissions(roleId, permissionIds),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+      Invalidate(queryClient, "role");
       toast.success("Permissions updated");
     },
     meta: { errorTitle: "Couldn't save permissions" },
@@ -39,7 +39,7 @@ export function useCreateRole() {
   return useMutation({
     mutationFn: (input: CreateRoleInput) => CreateRole(input),
     onSuccess: (role) => {
-      queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+      Invalidate(queryClient, "role");
       toast.success(`Role "${role.name}" created`);
     },
     meta: { errorTitle: "Couldn't create the role" },
@@ -51,7 +51,7 @@ export function useUpdateRole(roleId: string) {
   return useMutation({
     mutationFn: (input: UpdateRoleInput) => UpdateRole(roleId, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+      Invalidate(queryClient, "role");
       toast.success("Role updated");
     },
     meta: { errorTitle: "Couldn't update the role" },
@@ -63,7 +63,7 @@ export function useDeleteRole(roleId: string) {
   return useMutation({
     mutationFn: () => DeleteRole(roleId),
     onSuccess: (role) => {
-      queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+      Invalidate(queryClient, "role");
       toast.success(`Role "${role.name}" deleted`);
     },
     meta: { errorTitle: "Couldn't delete the role" },

@@ -18,7 +18,7 @@ import {
 } from "../hooks/use-material-activity";
 import {
   useRawMaterial,
-  useRawMaterialBalances,
+  useRawMaterialBalance,
 } from "../hooks/use-raw-materials";
 import { ClassifyMaterial } from "../material-status";
 import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
@@ -32,14 +32,11 @@ export function MaterialDetail({
   canAdjust: boolean;
 }) {
   const { data: material } = useRawMaterial(materialId);
-  const { data: balancesResult, isLoading } = useRawMaterialBalances({
-    materialId,
-  });
+  const { data: balance, isLoading } = useRawMaterialBalance(materialId);
   const { data: recent } = useMaterialLedger(materialId, {
     pageSize: MAX_PAGE_SIZE,
   });
   const recordCount = useRecordMaterialCount(materialId);
-  const balance = balancesResult?.data[0];
 
   usePageHeader({
     title: material?.name ?? null,

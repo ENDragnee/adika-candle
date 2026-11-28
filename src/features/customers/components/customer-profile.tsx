@@ -76,7 +76,6 @@ export function CustomerProfile({
                 </DialogHeader>
                 <RepaymentForm
                   accountId={customer.loanAccountId}
-                  customerId={customerId}
                   currentBalance={customer.loanBalance}
                   onSuccess={() => setIsRepaymentOpen(false)}
                 />
@@ -103,7 +102,6 @@ export function CustomerProfile({
                   </DialogHeader>
                   <ManualAdjustmentForm
                     accountId={customer.loanAccountId}
-                    customerId={customerId}
                     currentBalance={customer.loanBalance}
                     onSuccess={() => setIsAdjustmentOpen(false)}
                   />
