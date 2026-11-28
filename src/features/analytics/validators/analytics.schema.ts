@@ -110,6 +110,11 @@ export const MaterialProductionRowSchema = z.object({
   consumedKg: z.string(),
   adjustedKg: z.string(),
   closingKg: z.string(),
+  // Runway (see DaysLeft in server/production.ts).
+  avgDailyUse: z.string(),
+  daysLeft: z.string().nullable(),
+  // Packaging only.
+  neededForStock: z.string().nullable(),
 });
 export type MaterialProductionRowDTO = z.infer<
   typeof MaterialProductionRowSchema
@@ -120,6 +125,7 @@ export const ProductProductionRowSchema = z.object({
   productName: z.string(),
   productSku: z.string(),
   cartonSize: z.enum(["NORMAL", "PLUS"]),
+  packetMaterialId: z.string().nullable(),
   openingCartons: z.string(),
   producedCartons: z.string(),
   soldCartons: z.string(),
@@ -138,6 +144,16 @@ export const ProductionTrendPointSchema = z.object({
   producedCartons: z.string(),
   waxExpectedKg: z.string(),
   waxActualKg: z.string(),
+  waxUsedKg: z.string(),
+  cartonsUsed: z.string(),
+  packetsUsed: z.string(),
+  packetsByMaterial: z.array(
+    z.object({
+      materialId: z.string(),
+      name: z.string(),
+      quantity: z.string(),
+    }),
+  ),
 });
 export type ProductionTrendPointDTO = z.infer<
   typeof ProductionTrendPointSchema
@@ -168,6 +184,23 @@ export const ProductionReportSchema = z.object({
   packaging: z.array(MaterialProductionRowSchema),
   products: z.array(ProductProductionRowSchema),
   trend: z.array(ProductionTrendPointSchema),
+  windowDays: z.number(),
+  previous: z
+    .object({
+      periodLabel: z.string(),
+      waxUsedKg: z.string(),
+      cartonsUsed: z.string(),
+      packetsUsed: z.string(),
+    })
+    .nullable(),
+  daily: z.array(
+    z.object({
+      dateKey: z.string(),
+      label: z.string(),
+      cartonsUsed: z.string(),
+      packetsUsed: z.string(),
+    }),
+  ),
 });
 export type ProductionReportDTO = z.infer<typeof ProductionReportSchema>;
 

@@ -139,6 +139,12 @@ const typeDefs = /* GraphQL */ `
     consumedKg: String!
     adjustedKg: String!
     closingKg: String!
+    # Average daily use over the trend window, in the material's unit.
+    avgDailyUse: String!
+    # closingKg ÷ avgDailyUse; null when nothing was used.
+    daysLeft: String
+    # Packaging only: what the finished goods on hand need when sold.
+    neededForStock: String
   }
 
   enum RawMaterialKind {
@@ -158,6 +164,7 @@ const typeDefs = /* GraphQL */ `
     productName: String!
     productSku: String!
     cartonSize: CartonSize!
+    packetMaterialId: String
     openingCartons: String!
     producedCartons: String!
     soldCartons: String!
@@ -190,6 +197,34 @@ const typeDefs = /* GraphQL */ `
     producedCartons: String!
     waxExpectedKg: String!
     waxActualKg: String!
+    # Wax CONSUMED in the bucket (before count corrections).
+    waxUsedKg: String!
+    # Net packaging used by sales (SALE_USE + SALE_RESTORE − SALE_VOID).
+    cartonsUsed: String!
+    packetsUsed: String!
+    packetsByMaterial: [PacketUse!]!
+  }
+
+  type PacketUse {
+    materialId: String!
+    name: String!
+    quantity: String!
+  }
+
+  # Totals for the period before the selected one ("vs. last period").
+  type ProductionPreviousTotals {
+    periodLabel: String!
+    waxUsedKg: String!
+    cartonsUsed: String!
+    packetsUsed: String!
+  }
+
+  # Packaging used per local day, whatever the granularity.
+  type ProductionDailyUse {
+    dateKey: String!
+    label: String!
+    cartonsUsed: String!
+    packetsUsed: String!
   }
 
   type ProductionReport {
@@ -206,6 +241,10 @@ const typeDefs = /* GraphQL */ `
     packaging: [MaterialProductionRow!]!
     products: [ProductProductionRow!]!
     trend: [ProductionTrendPoint!]!
+    # Days the runway averages over.
+    windowDays: Float!
+    previous: ProductionPreviousTotals
+    daily: [ProductionDailyUse!]!
   }
 
   type ProfitabilityStats {

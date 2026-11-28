@@ -1,9 +1,9 @@
 "use client";
 
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   DataTable,
   type DataTableColumn,
@@ -13,6 +13,7 @@ import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { usePackingUnit } from "@/components/ui/packing-unit-toggle";
 import { Section } from "@/components/ui/section";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Select,
   SelectContent,
@@ -20,15 +21,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CardSkeleton } from "@/components/ui/skeleton";
-import { type Tone, ToneBadge, ToneColor } from "@/components/ui/tone-badge";
 import {
   FormatMaterialQuantity,
   MATERIAL_KIND_META,
 } from "@/features/raw-materials/material-units";
 import { type DateRangeValue, ResolveDateRange } from "@/lib/date-range";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatKg, FormatNumber } from "@/lib/format";
+import { FormatKg } from "@/lib/format";
 import {
   CARTON_SIZE_META,
   FormatPacking,
@@ -39,9 +38,19 @@ import type {
   MaterialProductionRowDTO,
   ProductProductionRowDTO,
   ReportGranularity,
-  WaxCheckDTO,
 } from "../validators/analytics.schema";
-import { TrendLineChart } from "./trend-line-chart";
+import { MaterialFlow } from "./material-flow";
+import { MaterialOverview } from "./material-overview";
+import { MaterialPackets } from "./material-packets";
+import { MaterialRunway } from "./material-runway";
+import { MaterialUsage } from "./material-usage";
+import {
+  MATERIAL_VIEWS,
+  type MaterialView,
+  ParseMaterialView,
+} from "./material-view-data";
+import { MaterialViewSkeleton } from "./material-view-skeleton";
+import { WaxCheckChart } from "./wax-check-chart";
 
 const GRANULARITY_OPTIONS: {
   value: ReportGranularity | "CUSTOM";
@@ -216,98 +225,6 @@ const productExportColumns: ExportColumn<ProductProductionRowDTO>[] = [
   { header: "Wax used (kg)", value: (row) => row.waxKg },
 ];
 
-function SummaryTile({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="text-lg font-semibold tabular-nums">{value}</span>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-      </CardContent>
-    </Card>
-  );
-}
-
-const WAX_CHECK_TONE: Record<WaxCheckDTO["status"], Tone> = {
-  UNDER: "critical",
-  OVER: "warning",
-  OK: "good",
-  NOT_COUNTED: "info",
-};
-
-// The under-production verdict for the selected period. The gap is
-// shown in the selected unit; the kg figures underneath are the wax.
-function WaxCheckBanner({
-  check,
-  unit,
-}: {
-  check: WaxCheckDTO;
-  unit: PackingUnit;
-}) {
-  const gapCartons = Math.abs(Number(check.gapCartons));
-  const gapKg = Math.abs(Number(check.gapKg));
-  const copy: Record<WaxCheckDTO["status"], { title: string; detail: string }> =
-    {
-      UNDER: {
-        title: `Under-production: about ${FormatPacking(gapCartons, unit)} short`,
-        detail: `${FormatKg(check.actualKg)} of wax was used, but the cartons produced only account for ${FormatKg(check.expectedKg)}. ${FormatKg(gapKg)} of wax is unaccounted for — waste, spoiled candles, or production not recorded.`,
-      },
-      OVER: {
-        title: `More produced than the wax used explains (${FormatPacking(gapCartons, unit)})`,
-        detail: `The cartons produced need ${FormatKg(check.expectedKg)} of wax, but only ${FormatKg(check.actualKg)} is accounted for. A wax delivery may not have been recorded, or a wax count was off.`,
-      },
-      OK: {
-        title: "No production deficit",
-        detail: `Wax used (${FormatKg(check.actualKg)}) matches what the cartons produced need (${FormatKg(check.expectedKg)}).`,
-      },
-      NOT_COUNTED: {
-        title: "Count the wax to check for under-production",
-        detail: `Production used ${FormatKg(check.expectedKg)} of wax on paper. Only a physical wax count in this period shows whether more was really used.`,
-      },
-    };
-  const nothingToCheck =
-    check.status === "NOT_COUNTED" && Number(check.expectedKg) === 0;
-  const text = nothingToCheck
-    ? {
-        title: "No production recorded",
-        detail:
-          "Nothing was accepted from production in this period, so there's no wax use to check.",
-      }
-    : copy[check.status];
-
-  return (
-    <div
-      className="flex flex-col gap-1 rounded-xl border p-4"
-      style={{
-        borderColor: `color-mix(in oklab, ${ToneColor(WAX_CHECK_TONE[check.status])} 45%, transparent)`,
-        backgroundColor: `color-mix(in oklab, ${ToneColor(WAX_CHECK_TONE[check.status])} 8%, transparent)`,
-      }}
-    >
-      <span className="flex items-center gap-2 font-semibold">
-        <ToneBadge tone={WAX_CHECK_TONE[check.status]}>
-          {check.status === "UNDER"
-            ? "Deficit"
-            : check.status === "OVER"
-              ? "Check"
-              : check.status === "OK"
-                ? "OK"
-                : "Not counted"}
-        </ToneBadge>
-        {text.title}
-      </span>
-      <span className="text-sm text-muted-foreground">{text.detail}</span>
-    </div>
-  );
-}
-
 type Mode = ReportGranularity | "CUSTOM";
 
 export function ProductionTab() {
@@ -317,6 +234,18 @@ export function ProductionTab() {
   // daily (or weekly, for long ranges) trend.
   const [range, setRange] = useState<DateRangeValue>({ preset: "30d" });
   const unit = usePackingUnit((state) => state.unit);
+  // The material view lives in `?view=` beside the hub's `?tab=`, so a
+  // refresh or shared link keeps it. Native replaceState, like the hub:
+  // switching views isn't a navigation.
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const view = ParseMaterialView(searchParams.get("view"));
+  function SetView(next: MaterialView) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "production");
+    params.set("view", next);
+    window.history.replaceState(null, "", `${pathname}?${params}`);
+  }
   const granularity: ReportGranularity = mode === "CUSTOM" ? "DAY" : mode;
   const { data, isLoading, isFetching } = useProductionReport(
     granularity,
@@ -334,14 +263,6 @@ export function ProductionTab() {
     data?.packaging.some((row) => Number(row.adjustedKg) !== 0) ?? false,
   );
   const productColumns = BuildProductColumns(showProductAdjusted, unit);
-
-  const totalProduced =
-    data?.products.reduce((sum, row) => sum + Number(row.producedCartons), 0) ??
-    0;
-  const totalSold =
-    data?.products.reduce((sum, row) => sum + Number(row.soldCartons), 0) ?? 0;
-  const totalWax =
-    data?.products.reduce((sum, row) => sum + Number(row.waxKg), 0) ?? 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -411,54 +332,31 @@ export function ProductionTab() {
         </Select>
       </div>
 
-      {data?.waxCheck && <WaxCheckBanner check={data.waxCheck} unit={unit} />}
+      <SegmentedControl
+        name="material-view"
+        legend="Material view"
+        options={MATERIAL_VIEWS}
+        value={view}
+        onChange={SetView}
+      />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <SummaryTile
-          label="Produced"
-          value={FormatPacking(totalProduced, unit)}
-        />
-        <SummaryTile label="Sold" value={FormatPacking(totalSold, unit)} />
-        <SummaryTile
-          label="Wax used for production"
-          value={FormatKg(totalWax)}
-          hint="7 kg per Normal carton, 8.5 kg per Plus"
-        />
-      </div>
-
-      <Section
-        title="Wax used vs. what production needed"
-        description="Kilograms per period, ending with the selected one. Where the used line sits above, wax went into something other than recorded cartons."
-      >
+      <div className={isFetching && !isLoading ? "opacity-70" : undefined}>
         {isLoading || !data ? (
-          <CardSkeleton />
+          <MaterialViewSkeleton view={view} />
+        ) : view === "overview" ? (
+          <MaterialOverview data={data} unit={unit} />
+        ) : view === "usage" ? (
+          <MaterialUsage data={data} />
+        ) : view === "flow" ? (
+          <MaterialFlow data={data} unit={unit} />
+        ) : view === "runway" ? (
+          <MaterialRunway data={data} />
+        ) : view === "packets" ? (
+          <MaterialPackets data={data} />
         ) : (
-          <TrendLineChart
-            points={data.trend.map((point) => ({
-              key: point.periodKey,
-              label: point.periodLabel,
-              values: {
-                actual: Number(point.waxActualKg),
-                expected: Number(point.waxExpectedKg),
-              },
-            }))}
-            series={[
-              {
-                key: "actual",
-                label: "Wax used",
-                color: "var(--color-chart-series-1)",
-              },
-              {
-                key: "expected",
-                label: "Needed for cartons produced",
-                color: "var(--color-chart-series-2)",
-              },
-            ]}
-            valueFormatter={FormatKg}
-            axisFormatter={(value) => FormatNumber(value, 0)}
-          />
+          <WaxCheckChart data={data} />
         )}
-      </Section>
+      </div>
 
       <Section
         title="Finished goods"
