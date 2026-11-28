@@ -142,12 +142,29 @@ const PRODUCTION_REPORT_QUERY = /* GraphQL */ `
         consumedKg
         adjustedKg
         closingKg
+        avgDailyUse
+        daysLeft
+        neededForStock
+      }
+      packaging {
+        materialId
+        materialName
+        kind
+        openingKg
+        receivedKg
+        consumedKg
+        adjustedKg
+        closingKg
+        avgDailyUse
+        daysLeft
+        neededForStock
       }
       products {
         productId
         productName
         productSku
         cartonSize
+        packetMaterialId
         openingCartons
         producedCartons
         soldCartons
@@ -161,6 +178,27 @@ const PRODUCTION_REPORT_QUERY = /* GraphQL */ `
         producedCartons
         waxExpectedKg
         waxActualKg
+        waxUsedKg
+        cartonsUsed
+        packetsUsed
+        packetsByMaterial {
+          materialId
+          name
+          quantity
+        }
+      }
+      windowDays
+      previous {
+        periodLabel
+        waxUsedKg
+        cartonsUsed
+        packetsUsed
+      }
+      daily {
+        dateKey
+        label
+        cartonsUsed
+        packetsUsed
       }
     }
   }

@@ -6,15 +6,18 @@ import type {
 import {
   type CartonSize,
   KG_PER_CARTON,
+  PACKETS_PER_CARTON,
   WAX_MATERIAL_NAME,
 } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { InPeriod, Sum, ZERO } from "./decimal";
 import {
+  BuildDayBuckets,
   BuildPeriodWindow,
   BuildRangeBuckets,
   BuildRangePeriod,
   type PeriodBounds,
+  PreviousRangePeriod,
   type ReportGranularity,
 } from "./periods";
 
@@ -43,6 +46,74 @@ export function MaterialDelta(entry: MaterialMovement): Prisma.Decimal {
     return entry.quantityKg.negated();
   }
   return entry.quantityKg;
+}
+
+// What a material was used for in some window: production use
+// (CONSUMED), plus packaging used by sales net of voids (SALE_VOID gives
+// it back, SALE_RESTORE takes it again). Positive = used.
+export function UsedQuantity(entries: MaterialMovement[]): Prisma.Decimal {
+  return entries.reduce((sum, entry) => {
+    if (
+      entry.type === "CONSUMED" ||
+      entry.type === "SALE_USE" ||
+      entry.type === "SALE_RESTORE"
+    ) {
+      return sum.plus(entry.quantityKg);
+    }
+    if (entry.type === "SALE_VOID") return sum.minus(entry.quantityKg);
+    return sum;
+  }, ZERO);
+}
+
+const DAY_MS = 86_400_000;
+
+// Days of the window that have happened: a still-running period only
+// counts up to `now`, so today's use isn't averaged over days that
+// haven't come yet. Never less than one day.
+export function ElapsedDays(start: Date, end: Date, now: Date): number {
+  const stop = Math.min(
+    end.getTime(),
+    Math.max(now.getTime(), start.getTime()),
+  );
+  return Math.max(1, (stop - start.getTime()) / DAY_MS);
+}
+
+// Stock runway: how many days what's on hand lasts at the average daily
+// use. Null when nothing was used (it doesn't run out at this rate); 0
+// when nothing is left.
+export function DaysLeft(
+  onHand: Prisma.Decimal,
+  avgDailyUse: Prisma.Decimal,
+): Prisma.Decimal | null {
+  if (avgDailyUse.lessThanOrEqualTo(0)) return null;
+  if (onHand.lessThanOrEqualTo(0)) return ZERO;
+  return onHand.dividedBy(avgDailyUse);
+}
+
+// Packaging the finished-goods stock on hand will use when it sells
+// (PackagingForSale: 1 crt per whole carton, 30 pkt per carton). The
+// carton is shared, so it needs every product's stock; a packet needs
+// the stock of the products packed in it. Negative stock needs nothing.
+// Null for general materials.
+export function PackagingNeededForStock(
+  kind: RawMaterialKind,
+  materialId: string,
+  products: {
+    packetMaterialId: string | null;
+    closingCartons: Prisma.Decimal;
+  }[],
+): Prisma.Decimal | null {
+  if (kind === "GENERAL") return null;
+  const stocked = products.filter(
+    (product) =>
+      product.closingCartons.greaterThan(0) &&
+      (kind === "CARTON" || product.packetMaterialId === materialId),
+  );
+  return kind === "CARTON"
+    ? Sum(stocked, (product) => product.closingCartons.floor())
+    : Sum(stocked, (product) => product.closingCartons).times(
+        PACKETS_PER_CARTON,
+      );
 }
 
 // Opening/closing for a past period, reconstructed from the live balance:
@@ -123,6 +194,9 @@ export function ComputeWaxCheck(input: {
   };
 }
 
+// Decimal → string with at most 6 dp (cartons and averages repeat).
+const Fixed = (value: Prisma.Decimal) => value.toDecimalPlaces(6).toString();
+
 export function ComputeProductionReport(input: {
   granularity: ReportGranularity | "CUSTOM";
   // Trend buckets, oldest first.
@@ -130,6 +204,12 @@ export function ComputeProductionReport(input: {
   // The period the tables describe; defaults to the last trend bucket.
   // A custom range passes the whole range here (Epic 22).
   period?: PeriodBounds;
+  // What "vs. last period" compares against; defaults to the trend's
+  // second-to-last bucket. Null/absent with a custom range = no delta.
+  previousPeriod?: PeriodBounds | null;
+  // Caps the runway window at today for a still-running period.
+  // Defaults to the window's end (every day of it counted).
+  now?: Date;
   materials: {
     id: string;
     name: string;
@@ -142,6 +222,7 @@ export function ComputeProductionReport(input: {
     sku: string;
     cartonSize: CartonSize;
     balanceKg: Prisma.Decimal;
+    packetMaterialId?: string | null;
   }[];
   materialEntries: MaterialMovement[];
   stockEntries: StockMovement[];
@@ -149,6 +230,19 @@ export function ComputeProductionReport(input: {
 }) {
   const { periods, materialEntries, stockEntries } = input;
   const period = input.period ?? periods[periods.length - 1];
+  const previousPeriod =
+    input.previousPeriod !== undefined
+      ? input.previousPeriod
+      : input.period
+        ? null
+        : (periods[periods.length - 2] ?? null);
+  // The trend window — the runway averages over it, the heatmap covers it.
+  const window = { start: periods[0].start, end: period.end };
+  const windowDays = ElapsedDays(
+    window.start,
+    window.end,
+    input.now ?? window.end,
+  );
   const sizeOf = new Map(
     input.products.map((product) => [product.id, product.cartonSize]),
   );
@@ -160,63 +254,18 @@ export function ComputeProductionReport(input: {
     (material) =>
       material.name.toLowerCase() === WAX_MATERIAL_NAME.toLowerCase(),
   );
+  const kindOf = new Map(
+    input.materials.map((material) => [material.id, material.kind]),
+  );
+  const nameOf = new Map(
+    input.materials.map((material) => [material.id, material.name]),
+  );
+  const entriesOf = (materialId: string) =>
+    materialEntries.filter((entry) => entry.materialId === materialId);
+  const inBounds = (entries: MaterialMovement[], bounds: PeriodBounds) =>
+    entries.filter((entry) => InPeriod(entry.createdAt, bounds));
 
-  const materialRows = input.materials.map((material) => {
-    const entries = materialEntries.filter(
-      (entry) => entry.materialId === material.id,
-    );
-    const inPeriod = entries.filter((entry) =>
-      InPeriod(entry.createdAt, period),
-    );
-    const received = Sum(
-      inPeriod.filter((entry) => entry.type === "RECEIVED"),
-      (entry) => entry.quantityKg,
-    );
-    // Production use, plus packaging used by sales net of voids
-    // (SALE_VOID gives it back, SALE_RESTORE takes it again).
-    const consumed = Sum(
-      inPeriod.filter(
-        (entry) =>
-          entry.type === "CONSUMED" ||
-          entry.type === "SALE_USE" ||
-          entry.type === "SALE_RESTORE",
-      ),
-      (entry) => entry.quantityKg,
-    ).minus(
-      Sum(
-        inPeriod.filter((entry) => entry.type === "SALE_VOID"),
-        (entry) => entry.quantityKg,
-      ),
-    );
-    const adjusted = Sum(
-      inPeriod.filter((entry) => entry.type === "ADJUSTMENT"),
-      (entry) => entry.quantityKg,
-    );
-    const { opening, closing } = OpeningClosing(
-      material.balanceKg,
-      entries,
-      period,
-      MaterialDelta,
-      (entry) => entry.createdAt,
-    );
-
-    return {
-      materialId: material.id,
-      materialName: material.name,
-      kind: material.kind,
-      openingKg: opening.toString(),
-      receivedKg: received.toString(),
-      consumedKg: consumed.toString(),
-      adjustedKg: adjusted.toString(),
-      closingKg: closing.toString(),
-    };
-  });
-  // Same Opening/Received/Consumption/Closing table, split: kg materials
-  // (wax, kir) and packaging (crt, pkt — used by sales).
-  const materials = materialRows.filter((row) => row.kind === "GENERAL");
-  const packaging = materialRows.filter((row) => row.kind !== "GENERAL");
-
-  const products = input.products.map((product) => {
+  const productRows = input.products.map((product) => {
     const entries = stockEntries.filter(
       (entry) => entry.productId === product.id,
     );
@@ -250,34 +299,134 @@ export function ComputeProductionReport(input: {
       (entry) => entry.quantityKg,
       (entry) => entry.createdAt,
     );
-    const Cartons = (kg: Prisma.Decimal) =>
-      ToCartons(product.id, kg).toDecimalPlaces(6).toString();
+    const Cartons = (kg: Prisma.Decimal) => Fixed(ToCartons(product.id, kg));
 
     return {
-      productId: product.id,
-      productName: product.name,
-      productSku: product.sku,
-      cartonSize: product.cartonSize,
-      openingCartons: Cartons(opening),
-      producedCartons: Cartons(received),
-      soldCartons: Cartons(consumed),
-      adjustedCartons: Cartons(adjusted),
-      closingCartons: Cartons(closing),
-      // Produced kg is the wax those cartons took.
-      waxKg: received.toString(),
+      closing: ToCartons(product.id, closing),
+      row: {
+        productId: product.id,
+        productName: product.name,
+        productSku: product.sku,
+        cartonSize: product.cartonSize,
+        packetMaterialId: product.packetMaterialId ?? null,
+        openingCartons: Cartons(opening),
+        producedCartons: Cartons(received),
+        soldCartons: Cartons(consumed),
+        adjustedCartons: Cartons(adjusted),
+        closingCartons: Cartons(closing),
+        // Produced kg is the wax those cartons took.
+        waxKg: received.toString(),
+      },
     };
   });
+  const products = productRows.map((product) => product.row);
+  const stockForPackaging = productRows.map((product) => ({
+    packetMaterialId: product.row.packetMaterialId,
+    closingCartons: product.closing,
+  }));
+
+  const materialRows = input.materials.map((material) => {
+    const entries = entriesOf(material.id);
+    const inPeriod = inBounds(entries, period);
+    const received = Sum(
+      inPeriod.filter((entry) => entry.type === "RECEIVED"),
+      (entry) => entry.quantityKg,
+    );
+    const consumed = UsedQuantity(inPeriod);
+    const adjusted = Sum(
+      inPeriod.filter((entry) => entry.type === "ADJUSTMENT"),
+      (entry) => entry.quantityKg,
+    );
+    const { opening, closing } = OpeningClosing(
+      material.balanceKg,
+      entries,
+      period,
+      MaterialDelta,
+      (entry) => entry.createdAt,
+    );
+    // Runway: closing ÷ average daily use over the trend window.
+    const avgDailyUse = UsedQuantity(
+      entries.filter(
+        (entry) =>
+          entry.createdAt >= window.start && entry.createdAt < window.end,
+      ),
+    ).dividedBy(windowDays);
+    const daysLeft = DaysLeft(closing, avgDailyUse);
+    const needed = PackagingNeededForStock(
+      material.kind,
+      material.id,
+      stockForPackaging,
+    );
+
+    return {
+      materialId: material.id,
+      materialName: material.name,
+      kind: material.kind,
+      openingKg: opening.toString(),
+      receivedKg: received.toString(),
+      consumedKg: consumed.toString(),
+      adjustedKg: adjusted.toString(),
+      closingKg: closing.toString(),
+      avgDailyUse: Fixed(avgDailyUse),
+      daysLeft: daysLeft === null ? null : Fixed(daysLeft),
+      neededForStock: needed === null ? null : Fixed(needed),
+    };
+  });
+  // Same Opening/Received/Consumption/Closing table, split: kg materials
+  // (wax, kir) and packaging (crt, pkt — used by sales).
+  const materials = materialRows.filter((row) => row.kind === "GENERAL");
+  const packaging = materialRows.filter((row) => row.kind !== "GENERAL");
+
+  // Net packaging used by sales in a bucket: crt, pkt, and pkt split by
+  // packet (only packets that moved).
+  function PackagingUsedIn(bounds: PeriodBounds) {
+    const inside = materialEntries.filter(
+      (entry) =>
+        kindOf.get(entry.materialId) !== "GENERAL" &&
+        kindOf.has(entry.materialId) &&
+        InPeriod(entry.createdAt, bounds),
+    );
+    const byMaterial = new Map<string, MaterialMovement[]>();
+    for (const entry of inside) {
+      byMaterial.set(entry.materialId, [
+        ...(byMaterial.get(entry.materialId) ?? []),
+        entry,
+      ]);
+    }
+    let cartons = ZERO;
+    let packets = ZERO;
+    const packetsByMaterial: {
+      materialId: string;
+      name: string;
+      quantity: string;
+    }[] = [];
+    for (const [materialId, entries] of byMaterial) {
+      const used = UsedQuantity(entries);
+      if (kindOf.get(materialId) === "CARTON") {
+        cartons = cartons.plus(used);
+      } else {
+        packets = packets.plus(used);
+        if (!used.isZero()) {
+          packetsByMaterial.push({
+            materialId,
+            name: nameOf.get(materialId) ?? "",
+            quantity: used.toString(),
+          });
+        }
+      }
+    }
+    packetsByMaterial.sort((a, b) => a.name.localeCompare(b.name));
+    return { cartons, packets, packetsByMaterial };
+  }
+
+  const WaxUsedIn = (bounds: PeriodBounds) =>
+    wax ? UsedQuantity(inBounds(entriesOf(wax.id), bounds)) : ZERO;
 
   function WaxCheckFor(bounds: PeriodBounds) {
     const accepted = stockEntries.filter(
       (entry) => entry.type === "ACCEPT" && InPeriod(entry.createdAt, bounds),
     );
-    const waxEntries = wax
-      ? materialEntries.filter(
-          (entry) =>
-            entry.materialId === wax.id && InPeriod(entry.createdAt, bounds),
-        )
-      : [];
+    const waxEntries = wax ? inBounds(entriesOf(wax.id), bounds) : [];
     const counts = waxEntries.filter((entry) => entry.type === "ADJUSTMENT");
     return ComputeWaxCheck({
       expectedKg: Sum(accepted, (entry) => entry.quantityKg),
@@ -295,20 +444,47 @@ export function ComputeProductionReport(input: {
 
   const trend = periods.map((bounds) => {
     const check = WaxCheckFor(bounds);
+    const packagingUsed = PackagingUsedIn(bounds);
     return {
       periodKey: bounds.key,
       periodLabel: bounds.label,
-      producedCartons: Sum(
-        stockEntries.filter(
-          (entry) =>
-            entry.type === "ACCEPT" && InPeriod(entry.createdAt, bounds),
+      producedCartons: Fixed(
+        Sum(
+          stockEntries.filter(
+            (entry) =>
+              entry.type === "ACCEPT" && InPeriod(entry.createdAt, bounds),
+          ),
+          (entry) => ToCartons(entry.productId, entry.quantityKg),
         ),
-        (entry) => ToCartons(entry.productId, entry.quantityKg),
-      )
-        .toDecimalPlaces(6)
-        .toString(),
+      ),
       waxExpectedKg: check.expectedKg,
       waxActualKg: check.actualKg,
+      waxUsedKg: WaxUsedIn(bounds).toString(),
+      cartonsUsed: packagingUsed.cartons.toString(),
+      packetsUsed: packagingUsed.packets.toString(),
+      packetsByMaterial: packagingUsed.packetsByMaterial,
+    };
+  });
+
+  const previousUsed = previousPeriod ? PackagingUsedIn(previousPeriod) : null;
+  const previous =
+    previousPeriod && previousUsed
+      ? {
+          periodLabel: previousPeriod.label,
+          waxUsedKg: WaxUsedIn(previousPeriod).toString(),
+          cartonsUsed: previousUsed.cartons.toString(),
+          packetsUsed: previousUsed.packets.toString(),
+        }
+      : null;
+
+  // Always one point per day (the heatmap), whatever the granularity.
+  const daily = BuildDayBuckets(window.start, window.end).map((bounds) => {
+    const used = PackagingUsedIn(bounds);
+    return {
+      dateKey: bounds.key,
+      label: bounds.label,
+      cartonsUsed: used.cartons.toString(),
+      packetsUsed: used.packets.toString(),
     };
   });
 
@@ -321,10 +497,14 @@ export function ComputeProductionReport(input: {
     hasNext: input.granularity !== "CUSTOM" && input.offset < 0,
     // Null when there's no Wax material to check against.
     waxCheck: wax ? WaxCheckFor(period) : null,
+    // Days the runway averages over (fractional for a running period).
+    windowDays: Number(windowDays.toFixed(4)),
     materials,
     packaging,
     products,
     trend,
+    previous,
+    daily,
   };
 }
 
@@ -338,10 +518,16 @@ export async function BuildProductionReport(
     ? BuildRangeBuckets(range.from, range.to)
     : BuildPeriodWindow(granularity, now, offset);
   const period = range ? BuildRangePeriod(range.from, range.to) : undefined;
-  // Everything from the first trend period up to now: the trend needs the
-  // window, and reconstructing a past period's closing needs every
-  // movement after it.
-  const since = periods[0].start;
+  const previousPeriod = range
+    ? PreviousRangePeriod(range.from, range.to)
+    : (periods[periods.length - 2] ?? null);
+  // Everything from the first trend period (or the previous period, for a
+  // custom range) up to now: the trend needs the window, and
+  // reconstructing a past period's closing needs every movement after it.
+  const since =
+    previousPeriod && previousPeriod.start < periods[0].start
+      ? previousPeriod.start
+      : periods[0].start;
 
   const [materials, products, materialEntries, stockEntries] =
     await Promise.all([
@@ -369,6 +555,8 @@ export async function BuildProductionReport(
     granularity: range ? "CUSTOM" : granularity,
     periods,
     period,
+    previousPeriod,
+    now,
     offset: range ? 0 : Math.min(0, offset),
     materials: materials.map((material) => ({
       id: material.id,
@@ -382,6 +570,7 @@ export async function BuildProductionReport(
       sku: product.sku,
       cartonSize: product.cartonSize,
       balanceKg: product.stockBalance?.quantityKg ?? ZERO,
+      packetMaterialId: product.packetMaterialId,
     })),
     materialEntries,
     stockEntries,

@@ -143,3 +143,39 @@ export function BuildRangePeriod(fromKey: string, toKey: string): PeriodBounds {
         : `${shortDayLabel.format(start)} – ${shortDayLabel.format(AddBusinessDays(end, -1))}`,
   };
 }
+
+// The period just before `period`, the same length — what a "vs. last
+// period" delta compares against. A preset period's predecessor is the
+// trend's second-to-last bucket; this covers custom ranges, whose
+// predecessor is the same number of days ending where the range starts.
+export function PreviousRangePeriod(fromKey: string, toKey: string) {
+  const start = StartOfBusinessDate(fromKey);
+  const end = AddBusinessDays(StartOfBusinessDate(toKey), 1);
+  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000);
+  const previousStart = AddBusinessDays(start, -days);
+  return BuildRangePeriod(
+    BusinessDateKey(previousStart),
+    BusinessDateKey(AddBusinessDays(start, -1)),
+  );
+}
+
+// Longest daily series the report returns (a 6-month window is ~183).
+export const MAX_DAILY_BUCKETS = 400;
+
+// One bucket per local day from `start` (a local day start) up to `end`,
+// whatever the report's granularity — the calendar heatmap always needs
+// days. Keeps the most recent MAX_DAILY_BUCKETS days.
+export function BuildDayBuckets(start: Date, end: Date): PeriodBounds[] {
+  const buckets: PeriodBounds[] = [];
+  for (let cursor = start; cursor < end; ) {
+    const next = AddBusinessDays(cursor, 1);
+    buckets.push({
+      start: cursor,
+      end: next < end ? next : end,
+      key: BusinessDateKey(cursor),
+      label: dayLabel.format(cursor),
+    });
+    cursor = next;
+  }
+  return buckets.slice(-MAX_DAILY_BUCKETS);
+}
