@@ -3,6 +3,8 @@
 import { CaretLeftIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMemo } from "react";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import type { AppUser } from "@/lib/auth";
 import type { NavItem } from "./nav-config";
 import { usePageHeaderStore } from "./page-header-store";
@@ -38,6 +40,7 @@ export function TopBar({
   const parent = usePageHeaderStore((state) => state.parent);
   const title = overrideTitle ?? DeriveDefaultTitle(pathname, navItems);
   const firstName = user.name.split(" ")[0];
+  const navHrefs = useMemo(() => navItems.map((item) => item.href), [navItems]);
 
   return (
     <header
@@ -75,10 +78,17 @@ export function TopBar({
           row with it), forcing the description into a tighter truncation
           than it needed. The brand mark + title already orient the user;
           the greeting is a nice-to-have that desktop has room for. */}
-      <p className="hidden shrink-0 text-sm text-muted-foreground md:block">
-        Welcome back,{" "}
-        <span className="font-medium text-foreground">{firstName}</span>
-      </p>
+      <div className="flex shrink-0 items-center gap-3">
+        <p className="hidden text-sm text-muted-foreground md:block">
+          Welcome back,{" "}
+          <span className="font-medium text-foreground">{firstName}</span>
+        </p>
+        <NotificationBell
+          userId={user.id}
+          permissions={user.permissions}
+          navHrefs={navHrefs}
+        />
+      </div>
     </header>
   );
 }

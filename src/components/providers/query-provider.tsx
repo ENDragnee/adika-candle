@@ -6,18 +6,26 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorDialog } from "@/components/feedback/error-dialog";
 import { NotifyError } from "@/components/feedback/notify-error";
+import {
+  MutationErrorSurface,
+  QueryErrorSurface,
+  ShouldRetryQuery,
+} from "@/lib/error-policy";
 
 // Per-query/mutation knobs for the global error handling below.
 declare module "@tanstack/react-query" {
   interface Register {
     queryMeta: {
-      // Toast title when a background refetch fails.
+      // Toast title when the query fails without taking the page down.
       errorTitle?: string;
+      // false: not the page's main data (the bell's stock alerts, a
+      // picker) — a failed first load toasts instead of showing the
+      // route's error page. See src/lib/error-policy.ts.
+      critical?: boolean;
     };
     mutationMeta: {
       // Toast title when the mutation fails, e.g. "Couldn't record sale".
@@ -26,10 +34,6 @@ declare module "@tanstack/react-query" {
       silentError?: boolean;
     };
   }
-}
-
-function StatusOf(error: unknown): number | null {
-  return isAxiosError(error) ? (error.response?.status ?? null) : null;
 }
 
 let redirectingToSignIn = false;
@@ -52,12 +56,13 @@ function HandleSessionExpired() {
 
 // Central error handling (Epic 22). Before, each of ~27 mutation hooks
 // hand-wrote its own error toast and failed queries left a skeleton up
-// forever.
+// forever. Which failures take the page down and which only toast is
+// decided in one place, src/lib/error-policy.ts:
 // - Mutations: a toast titled by `meta.errorTitle` with a "Details" action
 //   (error dialog with code + reference id), unless `meta.silentError`.
 // - Queries: a first load that fails throws to the route's error page
-//   (retry / go back); a failed *background* refetch keeps the data on
-//   screen and only toasts.
+//   (retry / go back) unless `meta.critical` is false; a failed
+//   *background* refetch keeps the data on screen and only toasts.
 // - 401 anywhere: one "session ended" toast and a redirect to sign-in.
 // - Client errors (4xx) are never retried — retrying a 403 or 404 only
 //   delays the message.
@@ -67,8 +72,12 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         queryCache: new QueryCache({
           onError: (error, query) => {
-            if (StatusOf(error) === 401) return HandleSessionExpired();
-            if (query.state.data !== undefined) {
+            const surface = QueryErrorSurface(error, {
+              hasData: query.state.data !== undefined,
+              critical: query.meta?.critical,
+            });
+            if (surface === "SESSION") return HandleSessionExpired();
+            if (surface === "TOAST") {
               NotifyError(
                 error,
                 query.meta?.errorTitle ?? "Couldn't refresh this page",
@@ -78,24 +87,28 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         }),
         mutationCache: new MutationCache({
           onError: (error, _variables, _context, mutation) => {
-            if (StatusOf(error) === 401) return HandleSessionExpired();
-            if (mutation.meta?.silentError) return;
-            NotifyError(error, mutation.meta?.errorTitle ?? "That didn't work");
+            const surface = MutationErrorSurface(error, {
+              silentError: mutation.meta?.silentError,
+            });
+            if (surface === "SESSION") return HandleSessionExpired();
+            if (surface === "TOAST") {
+              NotifyError(
+                error,
+                mutation.meta?.errorTitle ?? "That didn't work",
+              );
+            }
           },
         }),
         defaultOptions: {
           queries: {
             staleTime: 30 * 1000,
             refetchOnWindowFocus: false,
-            retry: (failureCount, error) => {
-              const status = StatusOf(error);
-              if (status !== null && status >= 400 && status < 500) {
-                return false;
-              }
-              return failureCount < 2;
-            },
+            retry: ShouldRetryQuery,
             throwOnError: (error, query) =>
-              StatusOf(error) !== 401 && query.state.data === undefined,
+              QueryErrorSurface(error, {
+                hasData: query.state.data !== undefined,
+                critical: query.meta?.critical,
+              }) === "PAGE",
           },
         },
       }),
