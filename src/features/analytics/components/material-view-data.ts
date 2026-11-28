@@ -34,14 +34,14 @@ export function ParseMaterialView(value: string | null): MaterialView {
 export const MEASURE_COLOR = {
   wax: "var(--color-chart-series-1)",
   crt: "var(--color-chart-series-2)",
-  pkt: "var(--color-chart-series-3)",
+  pkt: "var(--chart-series-3)",
 } as const;
 
 // Packet types in a stack: slots 1–6 in fixed order, by the packet's
 // place in the report (name order), so a packet keeps its color however
 // the totals rank. Past six, the smallest fold into "Other".
 const PACKET_SLOTS = [1, 2, 3, 4, 5, 6].map(
-  (slot) => `var(--color-chart-series-${slot})`,
+  (slot) => `var(--chart-series-${slot})`,
 );
 export const OTHER_COLOR = "var(--color-muted-foreground)";
 export const OTHER_KEY = "__other";
@@ -93,10 +93,13 @@ export function FormatSignedQuantity(kind: RawMaterialKind) {
     FormatMaterialQuantity(value, kind, { signed: true });
 }
 
+// Rounded down, so the figure never reads past a status threshold
+// ("6.9 days" stays critical; rounding would show "7 days").
 export function FormatDays(days: number | null): string {
   if (days === null) return "Not used";
   if (days < 1) return days <= 0 ? "Out" : "< 1 day";
-  return `${FormatNumber(days, days < 10 ? 1 : 0)} days`;
+  const shown = days < 10 ? Math.floor(days * 10) / 10 : Math.floor(days);
+  return `${FormatNumber(shown, 1)} ${shown === 1 ? "day" : "days"}`;
 }
 
 export interface PacketSeries {

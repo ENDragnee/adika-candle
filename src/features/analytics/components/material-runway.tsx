@@ -108,7 +108,7 @@ export function MaterialRunway({ data }: { data: ProductionReportDTO }) {
             return (
               <li
                 key={item.row.materialId}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 py-2.5 sm:grid-cols-[minmax(8rem,12rem)_1fr_7rem]"
+                className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 py-2.5 sm:grid-cols-[minmax(8rem,12rem)_1fr_auto]"
               >
                 <div className="flex min-w-0 flex-col">
                   <Link
@@ -146,7 +146,7 @@ export function MaterialRunway({ data }: { data: ProductionReportDTO }) {
                   )}
                 </div>
                 <div className="flex items-center justify-end gap-2 text-right">
-                  <span className="text-sm font-medium tabular-nums">
+                  <span className="whitespace-nowrap text-sm font-medium tabular-nums">
                     {FormatDays(item.daysLeft)}
                   </span>
                   <ToneBadge

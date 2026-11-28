@@ -53,7 +53,7 @@ export function FlowDiagram({
 
   return (
     <>
-      <div className="relative hidden sm:block">
+      <div className="relative mx-auto hidden w-full max-w-2xl sm:block">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className="h-auto w-full overflow-visible"

@@ -121,7 +121,7 @@ export function StatTile({
             current={value}
             previous={delta.previous}
             label={delta.label}
-            upIsGood={delta.upIsGood ?? true}
+            upIsGood={delta.upIsGood === undefined ? true : delta.upIsGood}
           />
         )}
         {meter && (
