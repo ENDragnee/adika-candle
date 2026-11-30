@@ -5,7 +5,7 @@ import {
   PinnedPageWindow,
   SortPinnedFirst,
 } from "@/features/products/product-order";
-import { ResolvePacket } from "@/features/products/server/product-packet";
+import { ResolvePackaging } from "@/features/products/server/product-packaging";
 import {
   ACTIVE_PRICE_INCLUDE,
   CreateProductInputSchema,
@@ -129,10 +129,21 @@ export const POST = CreateApiRoute({
 
     for (let attempt = 0; attempt < MAX_SKU_ATTEMPTS; attempt++) {
       try {
-        // The product and its packet are made together, so a product is
-        // never left without one.
+        // The product, its carton and its packet are made together, so a
+        // product is never left without them.
         const product = await prisma.$transaction(async (tx) => {
-          const packet = await ResolvePacket(tx, body.packet, body.name);
+          const carton = await ResolvePackaging(
+            tx,
+            "CARTON",
+            body.carton,
+            body.name,
+          );
+          const packet = await ResolvePackaging(
+            tx,
+            "PACKET",
+            body.packet,
+            body.name,
+          );
           return tx.product.create({
             data: {
               name: body.name,
@@ -141,6 +152,7 @@ export const POST = CreateApiRoute({
               // Every product starts with the 2 crt alert level.
               lowStockThresholdKg: DefaultLowStockThresholdKg(body.cartonSize),
               sku: GenerateSku(),
+              cartonMaterialId: carton.id,
               packetMaterialId: packet.id,
             },
             include: ACTIVE_PRICE_INCLUDE,

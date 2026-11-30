@@ -186,10 +186,17 @@ model Product {
   // products made before packaging was tracked, until the seed backfills.
   packetMaterialId     String?
   packetMaterial       RawMaterial?                 @relation("ProductPacket", fields: [packetMaterialId], references: [id])
+  // The carton it ships in (a CARTON raw material, "<product> crt"). Same
+  // rules as the packet: created with the product, shareable. Until
+  // 2026-11-30 one carton was shared by every product; the seed gives each
+  // product its own and retires the shared one.
+  cartonMaterialId     String?
+  cartonMaterial       RawMaterial?                 @relation("ProductCarton", fields: [cartonMaterialId], references: [id])
   createdAt            DateTime                     @default(now())
   updatedAt            DateTime                     @updatedAt
 
   @@index([packetMaterialId])
+  @@index([cartonMaterialId])
   @@map("product")
 }
 
@@ -336,6 +343,8 @@ model RawMaterial {
   materialRequirements ProductMaterialRequirement[]
   // Products packed in this packet (kind PACKET only).
   packetProducts       Product[]                    @relation("ProductPacket")
+  // Products shipped in this carton (kind CARTON only).
+  cartonProducts       Product[]                    @relation("ProductCarton")
   createdAt            DateTime                     @default(now())
   updatedAt            DateTime                     @updatedAt
 

@@ -185,6 +185,7 @@ describe("UsePackagingForSale", () => {
   const sale = {
     saleId: "s1",
     referenceCode: "R1",
+    cartonMaterialId: "crt",
     packetMaterialId: "pkt",
     createdById: "u1",
   };
@@ -221,6 +222,31 @@ describe("UsePackagingForSale", () => {
     expect(balance.get("pkt")?.toNumber()).toBe(0);
   });
 
+  it("uses the product's own carton, and none when it has no carton", async () => {
+    const OTHER: Material = { id: "crt2", name: "Color crt", kind: "CARTON" };
+    const { tx, balance } = FakeTx([CARTON, OTHER, PACKET], {
+      crt: 5,
+      crt2: 5,
+      pkt: 60,
+    });
+    await UsePackagingForSale(tx, {
+      ...sale,
+      cartonMaterialId: "crt2",
+      cartons: 1,
+      packets: 30,
+    });
+    expect(balance.get("crt")?.toNumber()).toBe(5);
+    expect(balance.get("crt2")?.toNumber()).toBe(4);
+    await UsePackagingForSale(tx, {
+      ...sale,
+      cartonMaterialId: null,
+      cartons: 1,
+      packets: 30,
+    });
+    expect(balance.get("crt2")?.toNumber()).toBe(4);
+    expect(balance.get("pkt")?.toNumber()).toBe(0);
+  });
+
   it("refuses when the material has no balance row yet", async () => {
     const { tx } = FakeTx([CARTON, PACKET], {});
     const error = await Rejection(
@@ -234,6 +260,7 @@ describe("ReversePackagingForSale", () => {
   const sale = {
     saleId: "s1",
     referenceCode: "R1",
+    cartonMaterialId: "crt",
     packetMaterialId: "pkt",
     createdById: "u1",
   };

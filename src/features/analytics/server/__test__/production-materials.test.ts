@@ -80,6 +80,7 @@ function Report(input: {
         sku: "M",
         cartonSize: "NORMAL",
         balanceKg: D(input.productBalanceKg ?? 0),
+        cartonMaterialId: "crt",
         packetMaterialId: "pktA",
       },
     ],
@@ -137,10 +138,26 @@ describe("DaysLeft", () => {
 
 describe("PackagingNeededForStock", () => {
   const products = [
-    { packetMaterialId: "pktA", closingCartons: D(2.5) },
-    { packetMaterialId: "pktA", closingCartons: D(1) },
-    { packetMaterialId: "pktB", closingCartons: D(4) },
-    { packetMaterialId: "pktB", closingCartons: D(-2) },
+    {
+      cartonMaterialId: "crtA",
+      packetMaterialId: "pktA",
+      closingCartons: D(2.5),
+    },
+    {
+      cartonMaterialId: "crtA",
+      packetMaterialId: "pktA",
+      closingCartons: D(1),
+    },
+    {
+      cartonMaterialId: "crtB",
+      packetMaterialId: "pktB",
+      closingCartons: D(4),
+    },
+    {
+      cartonMaterialId: "crtB",
+      packetMaterialId: "pktB",
+      closingCartons: D(-2),
+    },
   ];
 
   it("needs 30 pkt per carton of the products packed in that packet", () => {
@@ -152,10 +169,13 @@ describe("PackagingNeededForStock", () => {
     ).toBe("120");
   });
 
-  it("needs 1 crt per whole carton of every product", () => {
-    expect(PackagingNeededForStock("CARTON", "crt", products)?.toString()).toBe(
-      "7",
-    );
+  it("needs 1 crt per whole carton of the products shipped in that carton", () => {
+    expect(
+      PackagingNeededForStock("CARTON", "crtA", products)?.toString(),
+    ).toBe("3");
+    expect(
+      PackagingNeededForStock("CARTON", "crtB", products)?.toString(),
+    ).toBe("4");
   });
 
   it("is null for general materials", () => {

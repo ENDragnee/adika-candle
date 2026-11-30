@@ -231,7 +231,7 @@ function MaterialRow({ material }: { material: RawMaterialDTO }) {
       <TableCell>
         <span className="flex flex-col gap-0.5">
           <span>{material.name}</span>
-          {material.kind === "PACKET" && material.usedBy.length > 0 && (
+          {material.kind !== "GENERAL" && material.usedBy.length > 0 && (
             <span className="text-xs text-muted-foreground">
               Used by{" "}
               {material.usedBy.map((product) => product.name).join(", ")}
@@ -289,7 +289,7 @@ function MaterialRow({ material }: { material: RawMaterialDTO }) {
                   {material.kind === "PACKET" &&
                     " A packet can only be deactivated once no active product is sold in it."}
                   {material.kind === "CARTON" &&
-                    " Sales keep using the carton even while it is inactive."}
+                    " A carton can only be deactivated once no active product ships in it."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

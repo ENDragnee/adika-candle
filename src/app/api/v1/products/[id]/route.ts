@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { CanSeeCost } from "@/features/products/cost-access";
 import {
-  RenameOwnPacket,
-  ResolvePacket,
-} from "@/features/products/server/product-packet";
+  RenameOwnPackaging,
+  ResolvePackaging,
+} from "@/features/products/server/product-packaging";
 import type {
   ProductDTO,
   UpdateProductInput,
@@ -102,7 +102,7 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
       );
     }
 
-    const { lowStockThresholdCartons, packet, ...rest } = body;
+    const { lowStockThresholdCartons, carton, packet, ...rest } = body;
     const size = body.cartonSize ?? existing.cartonSize;
     // The alert level is stored in kg; a new carton size keeps the same
     // number of cartons unless a new level was sent with it.
@@ -119,12 +119,22 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
     try {
       const product = await prisma.$transaction(async (tx) => {
         const name = body.name ?? existing.name;
+        const cartonMaterialId = carton
+          ? (await ResolvePackaging(tx, "CARTON", carton, name)).id
+          : existing.cartonMaterialId;
         const packetMaterialId = packet
-          ? (await ResolvePacket(tx, packet, name)).id
+          ? (await ResolvePackaging(tx, "PACKET", packet, name)).id
           : existing.packetMaterialId;
+        if (!carton) {
+          await RenameOwnPackaging(tx, "CARTON", {
+            materialId: cartonMaterialId,
+            oldName: existing.name,
+            newName: name,
+          });
+        }
         if (!packet) {
-          await RenameOwnPacket(tx, {
-            packetMaterialId,
+          await RenameOwnPackaging(tx, "PACKET", {
+            materialId: packetMaterialId,
             oldName: existing.name,
             newName: name,
           });
@@ -133,6 +143,7 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
           where: { id: existing.id },
           data: {
             ...rest,
+            cartonMaterialId,
             packetMaterialId,
             ...(thresholdCartons !== undefined && {
               lowStockThresholdKg:

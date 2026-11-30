@@ -169,6 +169,7 @@ const typeDefs = /* GraphQL */ `
     productSku: String!
     cartonSize: CartonSize!
     packetMaterialId: String
+    cartonMaterialId: String
     openingCartons: String!
     producedCartons: String!
     soldCartons: String!

@@ -9,7 +9,8 @@ import { RAW_MATERIAL_KINDS } from "../material-units";
 
 export const RawMaterialKindSchema = z.enum(RAW_MATERIAL_KINDS);
 
-// Products sold in a packet (empty for every other kind).
+// Products shipped in a carton or sold in a packet (empty for general
+// materials).
 const UsedBySchema = z.array(z.object({ id: z.string(), name: z.string() }));
 
 export const RawMaterialSchema = z.object({
@@ -45,9 +46,8 @@ const AlertLevelSchema = z.union([
   z.null(),
 ]);
 
-// The catalog only makes general materials (Wax, Kir…). Packets are made
-// with their product, and the one carton material by the seed / first
-// sale.
+// The catalog only makes general materials (Wax, Kir…). Cartons and
+// packets are made with their product.
 export const CreateRawMaterialInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
   // Omitted = the default for general materials (10 kg); null = no alert.
@@ -76,11 +76,24 @@ export const MATERIAL_USED_BY_INCLUDE = {
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   },
+  cartonProducts: {
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  },
 } as const;
 
 type WithUsedBy = {
+  kind: RawMaterial["kind"];
   packetProducts: { id: string; name: string }[];
+  cartonProducts: { id: string; name: string }[];
 };
+
+// A material is only ever one kind, so only one of the two lists applies.
+function UsedBy(material: WithUsedBy) {
+  return material.kind === "CARTON"
+    ? material.cartonProducts
+    : material.packetProducts;
+}
 
 export function ToRawMaterialDTO(
   material: RawMaterial & WithUsedBy,
@@ -91,7 +104,7 @@ export function ToRawMaterialDTO(
     isActive: material.isActive,
     kind: material.kind,
     lowStockThreshold: material.lowStockThreshold?.toString() ?? null,
-    usedBy: material.packetProducts,
+    usedBy: UsedBy(material),
     createdAt: material.createdAt.toISOString(),
     updatedAt: material.updatedAt.toISOString(),
   };
@@ -143,7 +156,7 @@ export function ToRawMaterialBalanceDTO(
     materialId: material.id,
     materialName: material.name,
     kind: material.kind,
-    usedBy: material.packetProducts,
+    usedBy: UsedBy(material),
     quantityKg: (material.balance?.quantityKg ?? 0).toString(),
     lowStockThreshold: material.lowStockThreshold?.toString() ?? null,
     updatedAt: material.balance?.updatedAt.toISOString() ?? null,

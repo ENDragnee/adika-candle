@@ -39,12 +39,15 @@ New permission `customer:create` — re-run `pnpm db:seed`.
 **Packaging (2026-11-28):** cartons and packets are raw materials
 (`RawMaterial.kind` `CARTON` | `PACKET`, counted in `crt` / `pkt`; general
 materials stay in kg — `src/features/raw-materials/material-units.ts`).
-One carton material is shared by all products; each product has a packet
-(`Product.packetMaterialId`), created with the product unless an existing
-one is picked. Sales use packaging up (`PackagingForSale`: 1 crt + 30 pkt
-per whole carton, 1 pkt per loose packet) as `SALE_USE` ledger entries;
-void/restore reverse them. Abbreviations are `crt` and `pkt`. Re-run
-`pnpm db:seed` (creates the carton, backfills packets).
+Each product has its own carton and packet (`Product.cartonMaterialId` /
+`packetMaterialId`, "Marel crt" / "Marel pkt"), created with the product
+unless an existing one is picked (`PackagingPicker`, `ResolvePackaging`).
+Until 2026-11-30 one carton was shared by all products; the seed gives
+each product its own (0 on hand) and deactivates the shared "crt". Sales
+use packaging up (`PackagingForSale`: 1 crt + 30 pkt per whole carton, 1
+pkt per loose packet) as `SALE_USE` ledger entries; void/restore reverse
+them. Abbreviations are `crt` and `pkt`. Re-run `pnpm db:push` and
+`pnpm db:seed` (backfills cartons and packets).
 
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
