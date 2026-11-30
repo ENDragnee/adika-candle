@@ -1,8 +1,7 @@
 // Every React Query key in the app (docs/plans/react-query-caching.md).
 // `all` is the prefix every key in its group starts with, so
-// invalidating `qk.stock.all` reaches balances, ledgers, the summary and
-// the bell's alerts. Lists and details get their own "list" / "detail"
-// segment, so invalidating one product never refetches every page of the
+// invalidating `qk.stock.all` reaches balances, ledgers and the summary.
+// Lists and details get their own "list" / "detail" segment, so invalidating one product never refetches every page of the
 // list. Params are typed loosely here (this file can't import feature
 // types); each hook passes its own typed params.
 
@@ -41,7 +40,6 @@ export const qk = {
     ledgerAll: ["stock", "ledger"] as const,
     ledger: (productId: string, params: Params = {}) =>
       ["stock", "ledger", productId, params] as const,
-    alerts: ["stock", "alerts"] as const,
   },
   sales: {
     all: ["sales"] as const,
@@ -89,6 +87,11 @@ export const qk = {
     all: ["sessions"] as const,
     list: (params: Params = {}) => ["sessions", "list", params] as const,
     summary: ["sessions", "summary"] as const,
+  },
+  // The bell's inbox (stock alerts + recorded toasts).
+  notifications: {
+    all: ["notifications"] as const,
+    inbox: ["notifications", "inbox"] as const,
   },
   system: {
     all: ["system"] as const,

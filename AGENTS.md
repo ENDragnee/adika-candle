@@ -86,9 +86,12 @@ drops unused `--color-*` theme tokens.
 - Where errors show is decided only in `src/lib/error-policy.ts`. Mark
   queries that aren't the page's own data `meta: { critical: false }`.
 - The TopBar bell (`src/features/notifications/`) lists live stock
-  alerts (`GET /api/v1/notifications/stock-alerts`) and every toast
-  (captured via `useSonner`), with read/clear state in a per-user
-  persisted Zustand store (client-only — see DECISIONS).
+  alerts and every toast (captured via `useSonner`). Since 2026-11-30
+  its read/clear state is in the `Notification` table, per user
+  (`GET /api/v1/notifications`, `POST …/read`, `POST …/clear`; logic in
+  `server/notification-inbox.ts`). Alert rows are synced from live
+  balances on read. See DECISIONS, "Notification table". Run
+  `pnpm db:push`.
 - React Query: keys only from `qk` (`src/lib/query-keys.ts`); mutations
   invalidate by group (`Invalidate(queryClient, "sale")`,
   `src/lib/query-invalidation.ts`); freshness per data type in

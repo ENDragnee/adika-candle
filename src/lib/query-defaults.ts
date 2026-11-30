@@ -60,7 +60,10 @@ export const QUERY_DEFAULTS: { queryKey: QueryKey; defaults: Defaults }[] = [
   { queryKey: qk.materials.balancesAll, defaults: BALANCE },
   { queryKey: qk.loans.all, defaults: BALANCE },
   { queryKey: qk.customers.all, defaults: BALANCE },
-  { queryKey: qk.stock.alerts, defaults: { refetchInterval: MINUTE } },
+  {
+    queryKey: qk.notifications.all,
+    defaults: { ...BALANCE, refetchInterval: MINUTE },
+  },
   { queryKey: qk.stock.summary, defaults: { refetchInterval: MINUTE } },
   // Ledgers and the activity log.
   { queryKey: qk.stock.ledgerAll, defaults: LEDGER },

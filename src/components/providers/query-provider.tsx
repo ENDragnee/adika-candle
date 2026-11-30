@@ -23,7 +23,7 @@ declare module "@tanstack/react-query" {
     queryMeta: {
       // Toast title when the query fails without taking the page down.
       errorTitle?: string;
-      // false: not the page's main data (the bell's stock alerts, a
+      // false: not the page's main data (the bell, a
       // picker) — a failed first load toasts instead of showing the
       // route's error page. See src/lib/error-policy.ts.
       critical?: boolean;

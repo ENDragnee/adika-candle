@@ -24,32 +24,20 @@ import { STOCK_STATUS_META } from "@/features/stock/components/stock-status-badg
 import { FormatRelative } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
 import { cn } from "@/lib/utils";
-import { useStockAlerts } from "../hooks/use-stock-alerts";
-import { CompareLatestFirst } from "../notification-order";
 import {
-  AlertKey,
-  ClearInbox,
-  MarkAllRead,
-  MarkEntryRead,
-  type NotificationEntry,
-  type NotificationType,
-  PruneAlertKeys,
-  UnreadCount,
+  useClearNotifications,
   useInbox,
-  useNotificationStore,
-} from "../notification-store";
-import {
-  STOCK_ALERT_PERMISSIONS,
-  type StockAlertDTO,
-} from "../validators/stock-alert.schema";
+  useMarkNotificationsRead,
+} from "../hooks/use-notifications";
+import type { MessageType } from "../notification-keys";
+import type { NotificationDTO } from "../validators/notification.schema";
+import type { StockAlertDTO } from "../validators/stock-alert.schema";
 import { useToastRecorder } from "./use-toast-recorder";
 
-// Stable empties, so effects keyed on them don't re-run every render.
-const NO_ALERTS: StockAlertDTO[] = [];
-const NO_KEYS: string[] = [];
+const NO_ITEMS: NotificationDTO[] = [];
 
 const TYPE_META: Record<
-  NotificationType,
+  MessageType,
   { icon: Icon; tone: "critical" | "warning" | "info" | "good" }
 > = {
   error: { icon: XCircleIcon, tone: "critical" },
@@ -57,14 +45,6 @@ const TYPE_META: Record<
   info: { icon: InfoIcon, tone: "info" },
   success: { icon: CheckCircleIcon, tone: "good" },
 };
-
-type FeedItem =
-  | { kind: "alert"; alert: StockAlertDTO }
-  | { kind: "entry"; entry: NotificationEntry };
-
-function FeedTime(item: FeedItem): string | number | null {
-  return item.kind === "alert" ? item.alert.at : item.entry.at;
-}
 
 // Where an alert leads: the Manager-area detail page when the user has
 // that area's page, otherwise the Inventory list.
@@ -111,62 +91,35 @@ function UnreadDot({ show }: { show: boolean }) {
   );
 }
 
-// The TopBar's bell (2026-11-28): live stock alerts (products and
-// materials at or below their alert level) plus the toasts this browser
-// showed, with an unread count. Read and cleared state is per user, kept
-// in this browser (see notification-store.ts).
-export function NotificationBell({
-  userId,
-  permissions,
-  navHrefs,
-}: {
-  userId: string;
-  permissions: string[];
-  navHrefs: string[];
-}) {
-  const [hydrated, setHydrated] = useState(false);
+// The TopBar's bell (2026-11-28; server-backed since 2026-11-30): live
+// stock alerts (products and materials at or below their alert level)
+// plus the toasts this user was shown, with an unread count. Read and
+// cleared state lives in the notification table, so it follows the user
+// to every device (see server/notification-inbox.ts).
+export function NotificationBell({ navHrefs }: { navHrefs: string[] }) {
   const [open, setOpen] = useState(false);
 
+  useToastRecorder();
+
+  // Before 2026-11-30 the bell kept its state in localStorage; drop it.
   useEffect(() => {
-    let active = true;
-    Promise.resolve(useNotificationStore.persist.rehydrate()).finally(() => {
-      if (active) setHydrated(true);
-    });
-    return () => {
-      active = false;
-    };
+    try {
+      localStorage.removeItem("adika-notifications");
+    } catch {}
   }, []);
 
-  useToastRecorder(userId, hydrated);
-
-  const canSeeAlerts = STOCK_ALERT_PERMISSIONS.some((permission) =>
-    permissions.includes(permission),
-  );
-  const { data } = useStockAlerts(canSeeAlerts);
-  const alerts = data?.alerts ?? NO_ALERTS;
-  const alertKeys = data?.keys ?? NO_KEYS;
-  const inbox = useInbox(userId);
-  const update = useNotificationStore((state) => state.update);
+  const { data } = useInbox();
+  const markRead = useMarkNotificationsRead();
+  const clear = useClearNotifications();
+  const items = data?.items ?? NO_ITEMS;
+  const unread = data?.unread ?? 0;
   const hrefs = useMemo(() => new Set(navHrefs), [navHrefs]);
+  const isEmpty = items.length === 0;
 
-  const cleared = new Set(inbox.clearedAlerts);
-  const read = new Set(inbox.readAlerts);
-  const visibleAlerts = alerts.filter((alert) => !cleared.has(AlertKey(alert)));
-  const unread = hydrated ? UnreadCount(inbox, alertKeys) : 0;
-
-  // Forget read/cleared marks for alerts that are no longer live.
-  useEffect(() => {
-    if (!hydrated || !canSeeAlerts) return;
-    update(userId, (current) => PruneAlertKeys(current, alertKeys));
-  }, [hydrated, canSeeAlerts, alertKeys, update, userId]);
-
-  // One list, latest first: alerts by their last stock movement, messages
-  // by when they showed. Alerts that never moved sort last.
-  const feed: FeedItem[] = [
-    ...visibleAlerts.map((alert): FeedItem => ({ kind: "alert", alert })),
-    ...inbox.entries.map((entry): FeedItem => ({ kind: "entry", entry })),
-  ].sort((a, b) => CompareLatestFirst(FeedTime(a), FeedTime(b)));
-  const isEmpty = feed.length === 0;
+  // Only what the bell shows, so nothing that arrived after it rendered
+  // is read or cleared unseen.
+  const unreadIds = items.filter((item) => !item.read).map((item) => item.id);
+  const allIds = items.map((item) => item.id);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -197,10 +150,8 @@ export function NotificationBell({
             <Button
               variant="ghost"
               size="sm"
-              disabled={unread === 0}
-              onClick={() =>
-                update(userId, (current) => MarkAllRead(current, alertKeys))
-              }
+              disabled={unreadIds.length === 0}
+              onClick={() => markRead.mutate(unreadIds)}
             >
               <ChecksIcon data-icon="inline-start" />
               Mark all read
@@ -209,9 +160,7 @@ export function NotificationBell({
               variant="ghost"
               size="sm"
               disabled={isEmpty}
-              onClick={() =>
-                update(userId, (current) => ClearInbox(current, alertKeys))
-              }
+              onClick={() => clear.mutate(allIds)}
             >
               <TrashIcon data-icon="inline-start" />
               Clear
@@ -233,26 +182,26 @@ export function NotificationBell({
             </div>
           ) : (
             <ul className="flex flex-col py-1">
-              {feed.map((item) => {
-                if (item.kind === "alert") {
+              {items.map((item) => {
+                const markItemRead = () => {
+                  if (!item.read) markRead.mutate([item.id]);
+                };
+                if (item.kind === "STOCK_ALERT") {
                   const { alert } = item;
                   const meta = STOCK_STATUS_META[alert.status];
                   const StatusIcon =
                     alert.status === "LOW" ? WarningIcon : meta.icon;
-                  const isUnread = !read.has(AlertKey(alert));
                   return (
-                    <li key={`alert-${alert.id}`}>
+                    <li key={item.id}>
                       <Link
                         href={AlertHref(alert, hrefs)}
                         onClick={() => {
-                          update(userId, (current) =>
-                            MarkAllRead(current, [AlertKey(alert)]),
-                          );
+                          markItemRead();
                           setOpen(false);
                         }}
                         className="flex items-start gap-2.5 px-3 py-2 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                       >
-                        <UnreadDot show={isUnread} />
+                        <UnreadDot show={!item.read} />
                         <StatusIcon
                           weight="fill"
                           className="mt-0.5 size-4 shrink-0"
@@ -279,21 +228,16 @@ export function NotificationBell({
                     </li>
                   );
                 }
-                const { entry } = item;
-                const meta = TYPE_META[entry.type];
+                const meta = TYPE_META[item.type];
                 const TypeIcon = meta.icon;
                 return (
-                  <li key={`entry-${entry.id}`}>
+                  <li key={item.id}>
                     <button
                       type="button"
-                      onClick={() =>
-                        update(userId, (current) =>
-                          MarkEntryRead(current, entry.id),
-                        )
-                      }
+                      onClick={markItemRead}
                       className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                     >
-                      <UnreadDot show={!entry.read} />
+                      <UnreadDot show={!item.read} />
                       <TypeIcon
                         weight="fill"
                         className="mt-0.5 size-4 shrink-0"
@@ -301,15 +245,15 @@ export function NotificationBell({
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="text-sm font-medium leading-snug">
-                          {entry.title}
+                          {item.title}
                         </span>
-                        {entry.description && (
+                        {item.description && (
                           <span className="text-xs break-words text-muted-foreground">
-                            {entry.description}
+                            {item.description}
                           </span>
                         )}
                         <span className="text-xs text-muted-foreground">
-                          {FormatRelative(new Date(entry.at))}
+                          {FormatRelative(new Date(item.at))}
                         </span>
                       </span>
                     </button>

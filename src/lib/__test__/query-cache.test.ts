@@ -23,7 +23,8 @@ describe("query keys", () => {
   });
 
   it("puts every key of a group under its `all` prefix", () => {
-    expect(Reaches(qk.stock.all, qk.stock.alerts)).toBe(true);
+    expect(Reaches(qk.stock.all, qk.stock.summary)).toBe(true);
+    expect(Reaches(qk.notifications.all, qk.notifications.inbox)).toBe(true);
     expect(Reaches(qk.products.all, qk.products.prices("p1"))).toBe(true);
     expect(Reaches(qk.materials.all, qk.materials.ledger("m1"))).toBe(true);
   });
@@ -34,7 +35,7 @@ describe("invalidation map", () => {
     for (const key of [
       qk.sales.list({}),
       qk.stock.balances({}),
-      qk.stock.alerts,
+      qk.notifications.inbox,
       qk.materials.balances({}),
       qk.materials.ledger("m1"),
       qk.customers.detail("c1"),
@@ -47,18 +48,19 @@ describe("invalidation map", () => {
   });
 
   it("refreshes the wax balance after production", () => {
+    expect(Invalidated("production", qk.notifications.inbox)).toBe(true);
     expect(Invalidated("production", qk.materials.balances({}))).toBe(true);
     expect(Invalidated("production", qk.stock.ledger("p1"))).toBe(true);
   });
 
   it("refreshes the bell and Stock Health when a material changes", () => {
-    expect(Invalidated("material", qk.stock.alerts)).toBe(true);
+    expect(Invalidated("material", qk.notifications.inbox)).toBe(true);
     expect(Invalidated("material", qk.analytics.stockHealth)).toBe(true);
     expect(Invalidated("material", qk.stock.balances({}))).toBe(false);
   });
 
-  it("refreshes alerts when a product's alert level changes", () => {
-    expect(Invalidated("product", qk.stock.alerts)).toBe(true);
+  it("refreshes the bell when a product's alert level changes", () => {
+    expect(Invalidated("product", qk.notifications.inbox)).toBe(true);
   });
 
   it("refreshes margins on a new price or cost", () => {
@@ -112,7 +114,7 @@ describe("freshness defaults", () => {
   });
 
   it("polls the bell and the stock summary every minute", () => {
-    expect(Defaults(qk.stock.alerts)).toMatchObject({
+    expect(Defaults(qk.notifications.inbox)).toMatchObject({
       staleTime: 15_000,
       refetchInterval: 60_000,
     });

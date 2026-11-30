@@ -83,11 +83,7 @@ export function TopBar({
           Welcome back,{" "}
           <span className="font-medium text-foreground">{firstName}</span>
         </p>
-        <NotificationBell
-          userId={user.id}
-          permissions={user.permissions}
-          navHrefs={navHrefs}
-        />
+        <NotificationBell navHrefs={navHrefs} />
       </div>
     </header>
   );
