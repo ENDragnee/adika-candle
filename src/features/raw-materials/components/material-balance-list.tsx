@@ -55,7 +55,7 @@ export function MaterialBalanceList({
           ) : (
             <span className="font-medium">{balance.materialName}</span>
           )}
-          {balance.kind === "PACKET" && (
+          {balance.kind !== "GENERAL" && (
             <span className="text-xs text-muted-foreground">
               {balance.usedBy.length > 0
                 ? `Used by ${balance.usedBy.map((product) => product.name).join(", ")}`

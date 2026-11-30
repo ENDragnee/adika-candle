@@ -42,14 +42,32 @@ export function DefaultLowStockThresholdKg(size: CartonSize): number {
 // The raw material production draws from (matched case-insensitively).
 export const WAX_MATERIAL_NAME = "Wax";
 
-// The one carton material every product shares (kind CARTON), named by
-// its unit. Before 2026-11-28 it was "Carton"; the seed renames it.
-export const CARTON_MATERIAL_NAME = "crt";
-export const LEGACY_CARTON_MATERIAL_NAME = "Carton";
+// The carton material every product shared until 2026-11-30, when each
+// product got its own (DefaultCartonName). Named "crt" (before 2026-11-28,
+// "Carton"); the seed only uses these to find and retire it.
+export const SHARED_CARTON_NAMES = ["crt", "Carton"] as const;
 
 // The packet material a new product gets unless it reuses one: "Marel pkt".
 export function DefaultPacketName(productName: string): string {
   return `${productName.trim()} pkt`;
+}
+
+// The carton material a new product gets unless it reuses one: "Marel crt".
+export function DefaultCartonName(productName: string): string {
+  return `${productName.trim()} crt`;
+}
+
+// Cartons and packets are both packaging materials, named after the
+// product by default.
+export type PackagingKind = "CARTON" | "PACKET";
+
+export function DefaultPackagingName(
+  kind: PackagingKind,
+  productName: string,
+): string {
+  return kind === "CARTON"
+    ? DefaultCartonName(productName)
+    : DefaultPacketName(productName);
 }
 
 // The name packets were given before 2026-11-28 ("Marel packet"); the

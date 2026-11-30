@@ -88,19 +88,28 @@ export const PATCH = CreateApiRoute<
         );
       }
     }
-    // An active product still sold in this packet would keep using it up
-    // on every sale, so a packet in use can't be switched off.
+    // An active product still sold in this carton or packet would keep
+    // using it up on every sale, so packaging in use can't be switched off.
     if (body.isActive === false) {
       const users = await prisma.product.findMany({
-        where: { packetMaterialId: params?.id, isActive: true },
-        select: { name: true },
+        where: {
+          isActive: true,
+          OR: [
+            { packetMaterialId: params?.id },
+            { cartonMaterialId: params?.id },
+          ],
+        },
+        select: { name: true, cartonMaterialId: true },
         orderBy: { name: "asc" },
       });
       if (users.length > 0) {
+        const noun =
+          users[0].cartonMaterialId === params?.id ? "carton" : "packet";
+        const one = users.length === 1;
         return NextResponse.json(
           {
-            error: `${users.map((user) => user.name).join(", ")} ${users.length === 1 ? "is" : "are"} still sold in this packet. Move ${users.length === 1 ? "it" : "them"} to another packet or deactivate ${users.length === 1 ? "it" : "them"} first.`,
-            code: "PACKET_IN_USE",
+            error: `${users.map((user) => user.name).join(", ")} ${one ? "is" : "are"} still sold in this ${noun}. Move ${one ? "it" : "them"} to another ${noun} or deactivate ${one ? "it" : "them"} first.`,
+            code: noun === "carton" ? "CARTON_IN_USE" : "PACKET_IN_USE",
           },
           { status: 409 },
         );

@@ -167,6 +167,7 @@ const PRODUCTION_REPORT_QUERY = /* GraphQL */ `
         productSku
         cartonSize
         packetMaterialId
+        cartonMaterialId
         openingCartons
         producedCartons
         soldCartons

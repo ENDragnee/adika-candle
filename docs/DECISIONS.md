@@ -12,6 +12,30 @@ undo.
 
 ---
 
+## 2026-11-30 — Every product gets its own carton
+
+**Decided:** cartons work like packets. Each product links to a CARTON
+raw material (`Product.cartonMaterialId`), by default its own
+("<product> crt"), created with the product. A product can also reuse
+another product's carton, the same as packets. A sale takes whole cartons
+from the product's own carton; a product with no carton set uses none.
+A carton in use by an active product can't be deactivated
+(`CARTON_IN_USE`). The carton runway counts only the products in that
+carton.
+
+**Migration (owner's call):** the seed gives every existing product a new
+carton at 0 on hand and deactivates the old shared "crt" once no product
+uses it. The old carton keeps its ledger and balance for history; the seed
+prints the balance so the cartons can be counted into each product's
+carton by hand. Until carton deliveries are recorded, sales of whole
+cartons are refused with `INSUFFICIENT_PACKAGING`. That is intended.
+
+**Considered:** linking existing products to the shared carton and
+letting managers move them later. That keeps the balance, but it leaves
+the old shared model in place, so it was rejected.
+
+---
+
 ## 2026-11-28 — React Query caching
 
 Implements `docs/plans/react-query-caching.md` as approved.

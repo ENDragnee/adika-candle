@@ -1,10 +1,6 @@
 import { Prisma, type RawMaterialKind } from "@/generated/prisma/client";
 import { ApplyMaterialDelta } from "@/lib/ledger-balance";
-import {
-  CARTON_MATERIAL_NAME,
-  LEGACY_CARTON_MATERIAL_NAME,
-  WAX_MATERIAL_NAME,
-} from "@/lib/packing";
+import { type PackagingKind, WAX_MATERIAL_NAME } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/server/domain-error";
 import { DEFAULT_MATERIAL_ALERT_LEVEL } from "../material-units";
@@ -80,80 +76,68 @@ export async function ConsumeWaxForProduction(
   });
 }
 
-// The one carton material every product shares. Found by kind; a
-// material already named "crt" or "Carton" is taken over as the carton (so a
-// hand-made catalog row isn't duplicated); created on first use otherwise,
-// like Wax.
-export async function FindCartonMaterial(tx: Tx | typeof prisma) {
-  const existing = await tx.rawMaterial.findFirst({
-    where: { kind: "CARTON" },
-    orderBy: { createdAt: "asc" },
-  });
-  if (existing) return existing;
-  const named = await tx.rawMaterial.findFirst({
-    where: {
-      OR: [CARTON_MATERIAL_NAME, LEGACY_CARTON_MATERIAL_NAME].map((name) => ({
-        name: { equals: name, mode: "insensitive" as const },
-      })),
-    },
-  });
-  if (named) {
-    return tx.rawMaterial.update({
-      where: { id: named.id },
-      data: { kind: "CARTON" },
-    });
-  }
-  return tx.rawMaterial.create({
-    data: {
-      name: CARTON_MATERIAL_NAME,
-      kind: "CARTON",
-      lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.CARTON,
-    },
-  });
-}
+const PACKAGING_NOUN: Record<PackagingKind, string> = {
+  CARTON: "carton",
+  PACKET: "packet",
+};
 
-// A new product's own packet material. A name already taken by a packet
-// is reused (two products typed with the same packet name share it); a
-// name taken by any other material is refused.
-export async function CreatePacketMaterial(tx: Tx, name: string) {
+// A product's own carton or packet. A name already taken by packaging of
+// the same kind is reused (two products typed with the same name share
+// it); a name taken by any other material is refused.
+export async function CreatePackagingMaterial(
+  tx: Tx,
+  kind: PackagingKind,
+  name: string,
+) {
+  const noun = PACKAGING_NOUN[kind];
   const existing = await tx.rawMaterial.findFirst({
     where: { name: { equals: name, mode: "insensitive" } },
   });
   if (existing) {
-    if (existing.kind === "PACKET") return existing;
+    if (existing.kind === kind) return existing;
     throw new DomainError(
-      `"${existing.name}" is already a raw material that isn't a packet — pick another packet name`,
+      `"${existing.name}" is already a raw material that isn't a ${noun} — pick another ${noun} name`,
       409,
-      "PACKET_NAME_TAKEN",
+      `${kind}_NAME_TAKEN`,
     );
   }
   return tx.rawMaterial.create({
     data: {
       name,
-      kind: "PACKET",
-      lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.PACKET,
+      kind,
+      lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL[kind],
     },
   });
 }
 
-// An existing packet a product is being linked to.
-export async function FindPacketMaterial(tx: Tx | typeof prisma, id: string) {
+// An existing carton or packet a product is being linked to.
+export async function FindPackagingMaterial(
+  tx: Tx | typeof prisma,
+  kind: PackagingKind,
+  id: string,
+) {
+  const noun = PACKAGING_NOUN[kind];
   const material = await tx.rawMaterial.findUnique({ where: { id } });
-  if (!material || material.kind !== "PACKET") {
-    throw new DomainError("Packet not found", 404, "NOT_FOUND");
+  if (!material || material.kind !== kind) {
+    throw new DomainError(
+      `${noun[0].toUpperCase()}${noun.slice(1)} not found`,
+      404,
+      "NOT_FOUND",
+    );
   }
   if (!material.isActive) {
-    throw new DomainError("This packet is inactive", 400, "MATERIAL_INACTIVE");
+    throw new DomainError(`This ${noun} is inactive`, 400, "MATERIAL_INACTIVE");
   }
   return material;
 }
 
 // Written by RecordSale inside its own transaction: the cartons and
-// packets the sale took off the shelf (PackagingForSale). Refused
-// (INSUFFICIENT_PACKAGING) when the carton or packet balance can't cover
-// it — before 2026-11-28 the balance was allowed to go negative. Every
-// shortage is reported at once, so the seller sees both when both are
-// short.
+// packets the sale took off the shelf (PackagingForSale), from the
+// product's own carton and packet. Refused (INSUFFICIENT_PACKAGING) when
+// the carton or packet balance can't cover it — before 2026-11-28 the
+// balance was allowed to go negative. Every shortage is reported at once,
+// so the seller sees both when both are short. A product with no carton
+// or packet set uses none of it.
 export async function UsePackagingForSale(
   tx: Tx,
   input: {
@@ -161,14 +145,14 @@ export async function UsePackagingForSale(
     referenceCode: string;
     cartons: number;
     packets: number;
+    cartonMaterialId: string | null;
     packetMaterialId: string | null;
     createdById: string;
   },
 ) {
   const uses: { materialId: string; quantity: number }[] = [];
-  if (input.cartons > 0) {
-    const carton = await FindCartonMaterial(tx);
-    uses.push({ materialId: carton.id, quantity: input.cartons });
+  if (input.cartons > 0 && input.cartonMaterialId) {
+    uses.push({ materialId: input.cartonMaterialId, quantity: input.cartons });
   }
   if (input.packets > 0 && input.packetMaterialId) {
     uses.push({ materialId: input.packetMaterialId, quantity: input.packets });

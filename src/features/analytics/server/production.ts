@@ -91,14 +91,15 @@ export function DaysLeft(
 }
 
 // Packaging the finished-goods stock on hand will use when it sells
-// (PackagingForSale: 1 crt per whole carton, 30 pkt per carton). The
-// carton is shared, so it needs every product's stock; a packet needs
-// the stock of the products packed in it. Negative stock needs nothing.
-// Null for general materials.
+// (PackagingForSale: 1 crt per whole carton, 30 pkt per carton). A carton
+// or packet needs the stock of the products packed in it (each product
+// has its own carton since 2026-11-30, but one can be shared). Negative
+// stock needs nothing. Null for general materials.
 export function PackagingNeededForStock(
   kind: RawMaterialKind,
   materialId: string,
   products: {
+    cartonMaterialId: string | null;
     packetMaterialId: string | null;
     closingCartons: Prisma.Decimal;
   }[],
@@ -107,7 +108,9 @@ export function PackagingNeededForStock(
   const stocked = products.filter(
     (product) =>
       product.closingCartons.greaterThan(0) &&
-      (kind === "CARTON" || product.packetMaterialId === materialId),
+      (kind === "CARTON"
+        ? product.cartonMaterialId === materialId
+        : product.packetMaterialId === materialId),
   );
   return kind === "CARTON"
     ? Sum(stocked, (product) => product.closingCartons.floor())
@@ -223,6 +226,7 @@ export function ComputeProductionReport(input: {
     cartonSize: CartonSize;
     balanceKg: Prisma.Decimal;
     packetMaterialId?: string | null;
+    cartonMaterialId?: string | null;
   }[];
   materialEntries: MaterialMovement[];
   stockEntries: StockMovement[];
@@ -309,6 +313,7 @@ export function ComputeProductionReport(input: {
         productSku: product.sku,
         cartonSize: product.cartonSize,
         packetMaterialId: product.packetMaterialId ?? null,
+        cartonMaterialId: product.cartonMaterialId ?? null,
         openingCartons: Cartons(opening),
         producedCartons: Cartons(received),
         soldCartons: Cartons(consumed),
@@ -322,6 +327,7 @@ export function ComputeProductionReport(input: {
   const products = productRows.map((product) => product.row);
   const stockForPackaging = productRows.map((product) => ({
     packetMaterialId: product.row.packetMaterialId,
+    cartonMaterialId: product.row.cartonMaterialId,
     closingCartons: product.closing,
   }));
 
@@ -571,6 +577,7 @@ export async function BuildProductionReport(
       cartonSize: product.cartonSize,
       balanceKg: product.stockBalance?.quantityKg ?? ZERO,
       packetMaterialId: product.packetMaterialId,
+      cartonMaterialId: product.cartonMaterialId,
     })),
     materialEntries,
     stockEntries,

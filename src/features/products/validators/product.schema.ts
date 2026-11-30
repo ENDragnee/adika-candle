@@ -16,6 +16,12 @@ import { CARTON_SIZES } from "@/lib/packing";
 
 export const CartonSizeSchema = z.enum(CARTON_SIZES);
 
+const PackagingMaterialSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isActive: z.boolean(),
+});
+
 export const ProductSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -38,9 +44,10 @@ export const ProductSchema = z.object({
   hasStockHistory: z.boolean(),
   // The packet material it is sold in. Null only for a product made
   // before packaging was tracked and not yet given one.
-  packetMaterial: z
-    .object({ id: z.string(), name: z.string(), isActive: z.boolean() })
-    .nullable(),
+  packetMaterial: PackagingMaterialSchema.nullable(),
+  // The carton material it ships in. Null only for a product made before
+  // each product had its own carton and not yet given one.
+  cartonMaterial: PackagingMaterialSchema.nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -49,27 +56,28 @@ export type ProductDTO = z.infer<typeof ProductSchema>;
 
 export const ProductListResponseSchema = z.array(ProductSchema);
 
-// Which packet a product is sold in: a new one of its own (the default —
-// named "<product> pkt" unless a name is typed) or one another product
-// already uses.
-export const PacketChoiceSchema = z.discriminatedUnion("mode", [
+// Which carton or packet a product uses: a new one of its own (the
+// default — named "<product> crt" / "<product> pkt" unless a name is
+// typed) or one another product already uses.
+export const PackagingChoiceSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("NEW"),
     name: z.string().trim().max(120).optional(),
   }),
   z.object({
     mode: z.literal("EXISTING"),
-    materialId: z.string().min(1, "Pick a packet"),
+    materialId: z.string().min(1, "Pick one"),
   }),
 ]);
 
-export type PacketChoice = z.infer<typeof PacketChoiceSchema>;
+export type PackagingChoice = z.infer<typeof PackagingChoiceSchema>;
 
 export const CreateProductInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(160),
   categoryId: z.string().min(1, "Category is required"),
   cartonSize: CartonSizeSchema.default("NORMAL"),
-  packet: PacketChoiceSchema.default({ mode: "NEW" }),
+  carton: PackagingChoiceSchema.default({ mode: "NEW" }),
+  packet: PackagingChoiceSchema.default({ mode: "NEW" }),
 });
 
 export type CreateProductInput = z.input<typeof CreateProductInputSchema>;
@@ -85,9 +93,10 @@ export const UpdateProductInputSchema = z.object({
   lowStockThresholdCartons: z
     .union([z.coerce.number().positive().finite(), z.null()])
     .optional(),
-  // Moves the product to another packet. Past sales keep the packet they
-  // used (their SALE_USE rows point at it).
-  packet: PacketChoiceSchema.optional(),
+  // Moves the product to another carton / packet. Past sales keep the
+  // packaging they used (their SALE_USE rows point at it).
+  carton: PackagingChoiceSchema.optional(),
+  packet: PackagingChoiceSchema.optional(),
 });
 
 export type UpdateProductInput = z.infer<typeof UpdateProductInputSchema>;
@@ -97,6 +106,7 @@ type ProductWithRelations = Product & {
   prices: Pick<Price, "amountPerKg">[];
   costs: Pick<Cost, "amountPerKg">[];
   packetMaterial: Pick<RawMaterial, "id" | "name" | "isActive"> | null;
+  cartonMaterial: Pick<RawMaterial, "id" | "name" | "isActive"> | null;
   _count: { stockLedgerEntries: number };
 };
 
@@ -124,6 +134,7 @@ export function ToProductDTO(
       : null,
     hasStockHistory: product._count.stockLedgerEntries > 0,
     packetMaterial: product.packetMaterial,
+    cartonMaterial: product.cartonMaterial,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
   };
@@ -144,6 +155,7 @@ export const ACTIVE_PRICE_INCLUDE = {
     select: { amountPerKg: true },
   },
   packetMaterial: { select: { id: true, name: true, isActive: true } },
+  cartonMaterial: { select: { id: true, name: true, isActive: true } },
   _count: { select: { stockLedgerEntries: true } },
 } as const;
 

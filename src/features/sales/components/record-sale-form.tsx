@@ -70,14 +70,18 @@ function IsUnitNotAllowed(error: unknown): boolean {
   );
 }
 
-// "2 crt · 75 pkt (Marel pkt)" — what the server's UsePackagingForSale
-// will take off the materials. A product with no packet uses none.
+// "2 crt (Marel crt) · 75 pkt (Marel pkt)" — what the server's
+// UsePackagingForSale will take off the materials. A product with no
+// carton or packet set uses none of it.
 function PackagingLabel(
   packaging: { cartons: number; packets: number },
+  cartonName: string | null,
   packetName: string | null,
 ): string {
   const parts = [
-    packaging.cartons > 0 && `${packaging.cartons} crt`,
+    packaging.cartons > 0 &&
+      cartonName &&
+      `${packaging.cartons} crt (${cartonName})`,
     packaging.packets > 0 &&
       packetName &&
       `${packaging.packets} pkt (${packetName})`,
@@ -362,6 +366,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
             label="Packaging used"
             value={PackagingLabel(
               PackagingForSale({ cartons: cartonCount, packets: packetCount }),
+              product.cartonMaterial?.name ?? null,
               product.packetMaterial?.name ?? null,
             )}
           />

@@ -2,14 +2,15 @@ import {
   DEFAULT_MATERIAL_ALERT_LEVEL,
   RAW_MATERIAL_KINDS,
 } from "@/features/raw-materials/material-units";
-import { FindCartonMaterial } from "@/features/raw-materials/server/material-movements";
 import { auth } from "@/lib/auth";
 import { GenerateCode } from "@/lib/generate-code";
 import {
-  CARTON_MATERIAL_NAME,
   DefaultLowStockThresholdKg,
+  DefaultPackagingName,
   DefaultPacketName,
   LegacyPacketName,
+  type PackagingKind,
+  SHARED_CARTON_NAMES,
 } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { ROLES } from "@/lib/redirector";
@@ -245,17 +246,13 @@ async function seedCandleCatalog() {
   }
 }
 
-// Packaging (docs/DECISIONS.md): the one shared carton material ("crt"),
-// and a packet of its own ("Marel pkt") for every product made before
-// packets were tracked. New products get theirs when they are created.
-// Also renames the earlier names ("Carton", "Marel packet") to the unit
-// abbreviations.
+// Packaging (docs/DECISIONS.md): a carton ("Marel crt") and a packet
+// ("Marel pkt") of its own for every product made before they were
+// tracked per product. New products get theirs when they are created.
+// Also renames earlier packet names ("Marel packet") to the unit
+// abbreviation, and retires the carton every product shared until
+// 2026-11-30 ("crt"): deactivated, its ledger and balance kept.
 async function seedPackaging() {
-  const carton = await FindCartonMaterial(prisma);
-  if (carton.name !== CARTON_MATERIAL_NAME) {
-    await RenameMaterialIfFree(carton.id, carton.name, CARTON_MATERIAL_NAME);
-  }
-
   const packed = await prisma.product.findMany({
     where: { packetMaterialId: { not: null } },
     include: { packetMaterial: true },
@@ -271,39 +268,79 @@ async function seedPackaging() {
     }
   }
 
+  await BackfillOwnPackaging("PACKET");
+  await BackfillOwnPackaging("CARTON");
+  await RetireSharedCarton();
+}
+
+async function BackfillOwnPackaging(kind: PackagingKind) {
+  const noun = kind === "CARTON" ? "carton" : "packet";
   const unpacked = await prisma.product.findMany({
-    where: { packetMaterialId: null },
+    where:
+      kind === "CARTON"
+        ? { cartonMaterialId: null }
+        : { packetMaterialId: null },
     orderBy: { name: "asc" },
   });
   for (const product of unpacked) {
-    const name = DefaultPacketName(product.name);
+    const name = DefaultPackagingName(kind, product.name);
     const existing = await prisma.rawMaterial.findFirst({
       where: { name: { equals: name, mode: "insensitive" } },
     });
-    if (existing && existing.kind !== "PACKET") {
+    if (existing && existing.kind !== kind) {
       console.warn(
-        `Skipped a packet for ${product.name}: "${existing.name}" is already a non-packet material. Set one from the product page.`,
+        `Skipped a ${noun} for ${product.name}: "${existing.name}" is already a non-${noun} material. Set one from the product page.`,
       );
       continue;
     }
-    const packet =
+    const material =
       existing ??
       (await prisma.rawMaterial.create({
         data: {
           name,
-          kind: "PACKET",
-          lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL.PACKET,
+          kind,
+          lowStockThreshold: DEFAULT_MATERIAL_ALERT_LEVEL[kind],
         },
       }));
     await prisma.product.update({
       where: { id: product.id },
-      data: { packetMaterialId: packet.id },
+      data:
+        kind === "CARTON"
+          ? { cartonMaterialId: material.id }
+          : { packetMaterialId: material.id },
     });
   }
 }
 
+// The old shared carton is left in place (its history stays readable)
+// but switched off once no product ships in it, so nobody records
+// deliveries against it. Its remaining balance is printed so the
+// cartons can be counted into each product's own carton by hand.
+async function RetireSharedCarton() {
+  const shared = await prisma.rawMaterial.findMany({
+    where: {
+      kind: "CARTON",
+      isActive: true,
+      cartonProducts: { none: {} },
+      OR: SHARED_CARTON_NAMES.map((name) => ({
+        name: { equals: name, mode: "insensitive" as const },
+      })),
+    },
+    include: { balance: true },
+  });
+  for (const carton of shared) {
+    await prisma.rawMaterial.update({
+      where: { id: carton.id },
+      data: { isActive: false },
+    });
+    console.log(
+      `Retired the shared carton "${carton.name}" (${carton.balance?.quantityKg ?? 0} crt on hand). Record each product's cartons on its own carton material.`,
+    );
+  }
+}
+
 // Low-stock alert defaults (owner's call, 2026-11-28): 2 crt for every
-// product, 10 kg for general materials (Wax, Kir), 20 crt for the shared
+// product, 10 kg for general materials (Wax, Kir), 20 crt for each
 // carton, 60 pkt for each packet. Only fills levels that were never set,
 // and only once — a marker row records the backfill, so a level someone
 // clears afterwards ("no alert") isn't put back by the next seed. New

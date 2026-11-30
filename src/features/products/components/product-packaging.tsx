@@ -15,38 +15,52 @@ import {
 } from "@/components/ui/dialog";
 import { useRawMaterialBalances } from "@/features/raw-materials/hooks/use-raw-materials";
 import { FormatMaterialQuantity } from "@/features/raw-materials/material-units";
+import type { PackagingKind } from "@/lib/packing";
 import { cn } from "@/lib/utils";
 import { useUpdateProduct } from "../hooks/use-products";
 import type { ProductDTO } from "../validators/product.schema";
 import {
-  IsPacketDraftReady,
-  NEW_PACKET_DRAFT,
-  type PacketDraft,
-  PacketPicker,
-  ToPacketChoice,
-} from "./packet-picker";
+  IsPackagingDraftReady,
+  NEW_PACKAGING_DRAFT,
+  type PackagingDraft,
+  PackagingPicker,
+  ToPackagingChoice,
+} from "./packaging-picker";
 
-function ChangePacketDialog({
+const NOUN: Record<PackagingKind, string> = {
+  CARTON: "carton",
+  PACKET: "packet",
+};
+
+function MaterialOf(product: ProductDTO, kind: PackagingKind) {
+  return kind === "CARTON" ? product.cartonMaterial : product.packetMaterial;
+}
+
+function ChangePackagingDialog({
+  kind,
   product,
   open,
   onOpenChange,
 }: {
+  kind: PackagingKind;
   product: ProductDTO;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const noun = NOUN[kind];
   const updateProduct = useUpdateProduct(product.id);
-  const [packet, setPacket] = useState<PacketDraft>({
-    ...NEW_PACKET_DRAFT,
+  const [draft, setDraft] = useState<PackagingDraft>({
+    ...NEW_PACKAGING_DRAFT,
     mode: "EXISTING",
   });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await updateProduct.mutateAsync({
-      packet: ToPacketChoice(packet, product.name),
-    });
-    setPacket({ ...NEW_PACKET_DRAFT, mode: "EXISTING" });
+    const choice = ToPackagingChoice(kind, draft, product.name);
+    await updateProduct.mutateAsync(
+      kind === "CARTON" ? { carton: choice } : { packet: choice },
+    );
+    setDraft({ ...NEW_PACKAGING_DRAFT, mode: "EXISTING" });
     onOpenChange(false);
   }
 
@@ -55,17 +69,18 @@ function ChangePacketDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Change packet</DialogTitle>
+            <DialogTitle>Change {noun}</DialogTitle>
             <DialogDescription>
-              Pick the packet {product.name} is sold in from now on. Past sales
-              keep the packet they used.
+              Pick the {noun} {product.name} is sold in from now on. Past sales
+              keep the {noun} they used.
             </DialogDescription>
           </DialogHeader>
-          <PacketPicker
-            value={packet}
-            onChange={setPacket}
+          <PackagingPicker
+            kind={kind}
+            value={draft}
+            onChange={setDraft}
             productName={product.name}
-            currentMaterialId={product.packetMaterial?.id}
+            currentMaterialId={MaterialOf(product, kind)?.id}
           />
           <DialogFooter>
             <Button
@@ -78,9 +93,11 @@ function ChangePacketDialog({
             <Button
               type="submit"
               loading={updateProduct.isPending}
-              disabled={updateProduct.isPending || !IsPacketDraftReady(packet)}
+              disabled={
+                updateProduct.isPending || !IsPackagingDraftReady(draft)
+              }
             >
-              Save packet
+              Save {noun}
             </Button>
           </DialogFooter>
         </form>
@@ -89,45 +106,57 @@ function ChangePacketDialog({
   );
 }
 
+// One packaging material with what's on hand, or a note when the product
+// has none set yet.
 function PackagingLine({
-  label,
-  name,
-  href,
-  quantity,
-  negative,
+  kind,
+  product,
 }: {
-  label: string;
-  name: string;
-  href: string;
-  quantity: string;
-  negative: boolean;
+  kind: PackagingKind;
+  product: ProductDTO;
 }) {
+  const material = MaterialOf(product, kind);
+  const { data: result } = useRawMaterialBalances(
+    { materialId: material?.id },
+    { enabled: Boolean(material) },
+  );
+  const balance = material ? result?.data[0] : undefined;
+  const label = kind === "CARTON" ? "Carton" : "Packet";
+
+  if (!material) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No {NOUN[kind]} yet — sales won't use up any {NOUN[kind]}s until one is
+        set.
+      </p>
+    );
+  }
   return (
     <div className="flex items-baseline justify-between gap-3">
       <div className="flex min-w-0 flex-col">
         <span className="text-xs text-muted-foreground">{label}</span>
         <Link
-          href={href}
+          href={`/manager/materials/${material.id}`}
           className="truncate text-sm font-medium underline-offset-4 hover:underline"
         >
-          {name}
+          {material.name}
         </Link>
       </div>
       <span
         className={cn(
           "text-sm font-semibold tabular-nums",
-          negative && "text-destructive",
+          Number(balance?.quantityKg ?? 0) < 0 && "text-destructive",
         )}
       >
-        {quantity}
+        {balance ? FormatMaterialQuantity(balance.quantityKg, kind) : "—"}
       </span>
     </div>
   );
 }
 
-// The product's packaging: its packet and the shared carton, with what's
-// on hand of each. Every sale uses them up — 1 crt + 30 pkt per whole
-// carton, 1 pkt per loose packet.
+// The product's packaging: its own carton and packet, with what's on hand
+// of each. Every sale uses them up — 1 crt + 30 pkt per whole carton, 1
+// pkt per loose packet.
 export function ProductPackaging({
   product,
   canManage,
@@ -135,15 +164,7 @@ export function ProductPackaging({
   product: ProductDTO;
   canManage: boolean;
 }) {
-  const [isChangeOpen, setIsChangeOpen] = useState(false);
-  const packetId = product.packetMaterial?.id;
-  const { data: packetResult } = useRawMaterialBalances(
-    { materialId: packetId },
-    { enabled: Boolean(packetId) },
-  );
-  const { data: cartonResult } = useRawMaterialBalances({ kind: "CARTON" });
-  const packet = packetId ? packetResult?.data[0] : undefined;
-  const carton = cartonResult?.data[0];
+  const [changing, setChanging] = useState<PackagingKind | null>(null);
 
   return (
     <Card size="sm" className="w-full max-w-sm">
@@ -152,52 +173,37 @@ export function ProductPackaging({
           <PackageIcon className="size-4 text-muted-foreground" />
           <span className="text-sm font-medium">Packaging</span>
         </div>
-        {product.packetMaterial ? (
-          <PackagingLine
-            label="Packet"
-            name={product.packetMaterial.name}
-            href={`/manager/materials/${product.packetMaterial.id}`}
-            quantity={
-              packet ? FormatMaterialQuantity(packet.quantityKg, "PACKET") : "—"
-            }
-            negative={Number(packet?.quantityKg ?? 0) < 0}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No packet yet — sales won't use up any packets until one is set.
-          </p>
-        )}
-        {carton && (
-          <PackagingLine
-            label="Carton (shared by all products)"
-            name={carton.materialName}
-            href={`/manager/materials/${carton.materialId}`}
-            quantity={FormatMaterialQuantity(carton.quantityKg, "CARTON")}
-            negative={Number(carton.quantityKg) < 0}
-          />
-        )}
+        <PackagingLine kind="CARTON" product={product} />
+        <PackagingLine kind="PACKET" product={product} />
         <p className="text-xs text-muted-foreground">
           Each whole carton sold uses 1 crt and 30 pkt; a loose packet uses 1
           pkt.
         </p>
         {canManage && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="self-start"
-            onClick={() => setIsChangeOpen(true)}
-          >
-            {product.packetMaterial ? "Change packet" : "Set packet"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {(["CARTON", "PACKET"] as const).map((kind) => (
+              <Button
+                key={kind}
+                size="sm"
+                variant="outline"
+                onClick={() => setChanging(kind)}
+              >
+                {MaterialOf(product, kind) ? "Change" : "Set"} {NOUN[kind]}
+              </Button>
+            ))}
+          </div>
         )}
       </CardContent>
-      {canManage && (
-        <ChangePacketDialog
-          product={product}
-          open={isChangeOpen}
-          onOpenChange={setIsChangeOpen}
-        />
-      )}
+      {canManage &&
+        (["CARTON", "PACKET"] as const).map((kind) => (
+          <ChangePackagingDialog
+            key={kind}
+            kind={kind}
+            product={product}
+            open={changing === kind}
+            onOpenChange={(open) => setChanging(open ? kind : null)}
+          />
+        ))}
     </Card>
   );
 }

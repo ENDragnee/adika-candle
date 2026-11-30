@@ -213,6 +213,7 @@ export async function RecordSale(input: CreateSaleInput, createdById: string) {
           referenceCode,
           cartons: packaging.cartons,
           packets: packaging.packets,
+          cartonMaterialId: product.cartonMaterialId,
           packetMaterialId: product.packetMaterialId,
           createdById,
         });

@@ -132,6 +132,7 @@ export const ProductProductionRowSchema = z.object({
   productSku: z.string(),
   cartonSize: z.enum(["NORMAL", "PLUS"]),
   packetMaterialId: z.string().nullable(),
+  cartonMaterialId: z.string().nullable(),
   openingCartons: z.string(),
   producedCartons: z.string(),
   soldCartons: z.string(),
