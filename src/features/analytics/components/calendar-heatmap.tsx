@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import { FormatDateKey } from "@/lib/format";
 import { ChartTooltip } from "./chart-panel";
-import { CalendarLayout, HEAT_LEVELS, HeatLevel } from "./material-chart-math";
+import {
+  CalendarLayout,
+  HEAT_LEVELS,
+  HeatLevel,
+  TooltipLeft,
+} from "./material-chart-math";
 
 export interface HeatDay {
   dateKey: string;
@@ -14,6 +19,10 @@ export interface HeatDay {
 const CELL_PX = 12;
 const GAP_PX = 2;
 const ROW_LABELS = ["Mon", "", "Wed", "", "Fri", "", ""];
+// ChartTooltip min-w-32. Rows above this one show the tooltip below the
+// cell, so it never runs up over the panel header.
+const TIP_PX = 128;
+const TIP_BELOW_ROWS = 3;
 // Sequential: one hue, light → dark by mixing toward the surface (the
 // mix works the same way on the dark surface: little use = near the
 // surface, a lot = the full hue).
@@ -34,7 +43,15 @@ export function CalendarHeatmap({
   days: HeatDay[];
   format: (value: number) => string;
 }) {
-  const [hovered, setHovered] = useState<number | null>(null);
+  // The tooltip sits outside the sideways scroller (which would clip it),
+  // placed from the hovered cell's on-screen box.
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState<{
+    index: number;
+    x: number;
+    y: number;
+    width: number;
+  } | null>(null);
   const { cells, columns } = CalendarLayout(days);
   const max = Math.max(0, ...days.map((day) => day.value));
   const step = CELL_PX + GAP_PX;
@@ -49,11 +66,23 @@ export function CalendarHeatmap({
         ]
       : [],
   );
-  const hoveredCell = hovered !== null ? cells[hovered] : null;
+  const hoveredCell = hovered ? cells[hovered.index] : null;
+
+  function Hover(index: number, event: MouseEvent<HTMLDivElement>) {
+    const host = hostRef.current?.getBoundingClientRect();
+    if (!host) return;
+    const cell = event.currentTarget.getBoundingClientRect();
+    setHovered({
+      index,
+      x: cell.left - host.left + CELL_PX / 2,
+      y: cell.top - host.top,
+      width: host.width,
+    });
+  }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="relative overflow-x-auto pb-1">
+    <div ref={hostRef} className="relative flex flex-col gap-2">
+      <div className="overflow-x-auto pb-1" onScroll={() => setHovered(null)}>
         <div
           className="relative ml-8"
           style={{ width: columns * step, height: 7 * step + 16 }}
@@ -92,36 +121,40 @@ export function CalendarHeatmap({
                 height: CELL_PX,
                 backgroundColor: HeatColor(HeatLevel(cell.item.value, max)),
                 outline:
-                  hovered === index
+                  hovered?.index === index
                     ? "1.5px solid var(--color-foreground)"
                     : undefined,
               }}
-              onMouseEnter={() => setHovered(index)}
+              onMouseEnter={(event) => Hover(index, event)}
               onMouseLeave={() => setHovered(null)}
             />
           ))}
-          {hoveredCell && (
-            <ChartTooltip
-              title={hoveredCell.item.label}
-              className="-translate-x-1/2 -translate-y-full"
-              style={{
-                left: Math.min(
-                  Math.max(hoveredCell.column * step + CELL_PX / 2, 64),
-                  columns * step - 64,
-                ),
-                top: 16 + hoveredCell.row * step - 4,
-              }}
-              rows={[
-                {
-                  key: "value",
-                  label: "Used",
-                  value: format(hoveredCell.item.value),
-                },
-              ]}
-            />
-          )}
         </div>
       </div>
+      {hovered && hoveredCell && (
+        <ChartTooltip
+          title={hoveredCell.item.label}
+          className={
+            hoveredCell.row < TIP_BELOW_ROWS
+              ? "-translate-x-1/2"
+              : "-translate-x-1/2 -translate-y-full"
+          }
+          style={{
+            left: TooltipLeft(hovered.x, TIP_PX, hovered.width),
+            top:
+              hoveredCell.row < TIP_BELOW_ROWS
+                ? hovered.y + CELL_PX + 4
+                : hovered.y - 4,
+          }}
+          rows={[
+            {
+              key: "value",
+              label: "Used",
+              value: format(hoveredCell.item.value),
+            },
+          ]}
+        />
+      )}
       <div
         className="flex items-center gap-1 text-[11px] text-muted-foreground"
         aria-hidden="true"

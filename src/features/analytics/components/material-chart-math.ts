@@ -356,6 +356,18 @@ export function HeatLevel(value: number, max: number): number {
   );
 }
 
+// Center x for a tooltip `tipWidth` wide over `anchor`, kept inside a
+// box `boxWidth` wide. A box narrower than the tooltip centers it.
+export function TooltipLeft(
+  anchor: number,
+  tipWidth: number,
+  boxWidth: number,
+): number {
+  const half = tipWidth / 2;
+  if (boxWidth <= tipWidth) return boxWidth / 2;
+  return Math.min(Math.max(anchor, half), boxWidth - half);
+}
+
 // ── Stacked bars ──────────────────────────────────────────────────────
 
 export interface StackSegment {
