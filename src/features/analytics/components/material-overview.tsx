@@ -66,15 +66,15 @@ export function WaxCheckBanner({
     {
       UNDER: {
         title: `Under-production: about ${FormatPacking(gapCartons, unit)} short`,
-        detail: `${FormatKg(check.actualKg)} of wax was used, but the cartons produced only account for ${FormatKg(check.expectedKg)}. ${FormatKg(gapKg)} of wax is unaccounted for — waste, spoiled candles, or production not recorded.`,
+        detail: `${FormatKg(check.actualKg)} of wax was used, but the crt produced only account for ${FormatKg(check.expectedKg)}. ${FormatKg(gapKg)} of wax is unaccounted for — waste, spoiled candles, or production not recorded.`,
       },
       OVER: {
         title: `More produced than the wax used explains (${FormatPacking(gapCartons, unit)})`,
-        detail: `The cartons produced need ${FormatKg(check.expectedKg)} of wax, but only ${FormatKg(check.actualKg)} is accounted for. A wax delivery may not have been recorded, or a wax count was off.`,
+        detail: `The crt produced need ${FormatKg(check.expectedKg)} of wax, but only ${FormatKg(check.actualKg)} is accounted for. A wax delivery may not have been recorded, or a wax count was off.`,
       },
       OK: {
         title: "No production deficit",
-        detail: `Wax used (${FormatKg(check.actualKg)}) matches what the cartons produced need (${FormatKg(check.expectedKg)}).`,
+        detail: `Wax used (${FormatKg(check.actualKg)}) matches what the crt produced need (${FormatKg(check.expectedKg)}).`,
       },
       NOT_COUNTED: {
         title: "Count the wax to check for under-production",
@@ -162,7 +162,7 @@ export function MaterialOverview({
     },
     {
       key: "crt",
-      label: "Cartons used (crt)",
+      label: "crt used",
       kind: "CARTON",
       used: SumOf(cartons, (row) => N(row.consumedKg)),
       previous: data.previous ? N(data.previous.cartonsUsed) : null,
@@ -171,7 +171,7 @@ export function MaterialOverview({
     },
     {
       key: "pkt",
-      label: "Packets used (pkt)",
+      label: "pkt used",
       kind: "PACKET",
       used: SumOf(packets, (row) => N(row.consumedKg)),
       previous: data.previous ? N(data.previous.packetsUsed) : null,
@@ -236,7 +236,7 @@ export function MaterialOverview({
             </span>{" "}
             on hand
             {balance.status === "short"
-              ? " — not enough packets to fill every carton."
+              ? " — not enough pkt to fill every crt."
               : "."}
           </span>
         </p>
@@ -251,7 +251,7 @@ export function MaterialOverview({
         <SummaryTile
           label="Wax used for production"
           value={FormatKg(totalWax)}
-          hint="7 kg per Normal carton, 8.5 kg per Plus"
+          hint="7 kg per Normal crt, 8.5 kg per Plus"
         />
       </div>
     </div>

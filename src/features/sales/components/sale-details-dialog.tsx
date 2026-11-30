@@ -114,7 +114,7 @@ export function SaleDetailsDialog({
             {sale.inputUnitName === "PACKET" && (
               <span className="text-muted-foreground">
                 {" "}
-                ({FormatMoney(sale.pricePerCarton)} / carton)
+                ({FormatMoney(sale.pricePerCarton)} / crt)
               </span>
             )}
           </Row>

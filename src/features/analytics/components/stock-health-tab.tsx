@@ -140,13 +140,13 @@ const exportColumns: ExportColumn<StockHealthRowDTO>[] = [
   { header: "Product", value: (row) => row.productName },
   { header: "SKU", value: (row) => row.productSku },
   { header: "Status", value: (row) => STOCK_STATUS_META[row.status].label },
-  { header: "Remaining (cartons)", value: (row) => row.quantityCartons },
+  { header: "Remaining (crt)", value: (row) => row.quantityCartons },
   {
-    header: "Alert level (cartons)",
+    header: "Alert level (crt)",
     value: (row) => row.thresholdCartons ?? "",
   },
   {
-    header: "Sells per day (cartons)",
+    header: "Sells per day (crt)",
     value: (row) => row.averageDailySalesCartons,
   },
   { header: "Days of stock left", value: (row) => row.daysOfCover ?? "" },
@@ -344,7 +344,7 @@ export function StockHealthTab() {
 
       <Section
         title="Raw materials and packaging"
-        description="Wax, kir, cartons and packets against their own alert levels. A sale is refused when its cartons or packets aren't on hand, and accepting stock is refused without the wax for it."
+        description="Wax, kir, crt and pkt against their own alert levels. A sale is refused when its crt or pkt aren't on hand, and accepting stock is refused without the wax for it."
       >
         {isLoading || !data ? (
           <TableSkeleton columns={materialColumns.length} />

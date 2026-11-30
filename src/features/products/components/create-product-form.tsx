@@ -93,7 +93,7 @@ export function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="product-carton-size" className="text-sm font-medium">
-          Carton size
+          crt size
         </label>
         <Select
           value={cartonSize}
@@ -112,8 +112,8 @@ export function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Sets how much wax each carton uses. Can't be changed once stock has
-          been recorded.
+          Sets how much wax each crt uses. Can't be changed once stock has been
+          recorded.
         </p>
       </div>
       <PackagingPicker

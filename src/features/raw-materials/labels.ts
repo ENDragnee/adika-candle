@@ -26,8 +26,8 @@ export const MATERIAL_KIND_BADGE: Record<
   { label: string; tone: Tone }
 > = {
   GENERAL: { label: "Raw material", tone: "neutral" },
-  CARTON: { label: "Carton", tone: "info" },
-  PACKET: { label: "Packet", tone: "info" },
+  CARTON: { label: "crt", tone: "info" },
+  PACKET: { label: "pkt", tone: "info" },
 };
 
 // RECEIVED/CONSUMED/SALE_* store a positive magnitude (direction implied

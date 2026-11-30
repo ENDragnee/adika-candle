@@ -68,7 +68,7 @@ const allColumns: DataTableColumn<ProductDTO>[] = [
   },
   {
     key: "price",
-    header: "Price / carton",
+    header: "Price / crt",
     cell: (product) =>
       product.currentPrice === null ? (
         <Missing>Not set</Missing>
@@ -79,7 +79,7 @@ const allColumns: DataTableColumn<ProductDTO>[] = [
   },
   {
     key: "cost",
-    header: "Cost / carton",
+    header: "Cost / crt",
     cell: (product) =>
       product.currentCost === null ? (
         <Missing>Not set</Missing>
@@ -126,8 +126,8 @@ const allExportColumns: ExportColumn<ProductDTO>[] = [
   { header: "Name", value: (product) => product.name },
   { header: "SKU", value: (product) => product.sku },
   { header: "Category", value: (product) => product.category.name },
-  { header: "Price / carton", value: (product) => product.currentPrice ?? "" },
-  { header: "Cost / carton", value: (product) => product.currentCost ?? "" },
+  { header: "Price / crt", value: (product) => product.currentPrice ?? "" },
+  { header: "Cost / crt", value: (product) => product.currentCost ?? "" },
   {
     header: "Margin %",
     value: (product) => Margin(product)?.toFixed(1) ?? "",
@@ -140,7 +140,7 @@ const allExportColumns: ExportColumn<ProductDTO>[] = [
 
 // Columns derived from cost (cost and margin), hidden without product:cost.
 const COST_COLUMN_KEYS = new Set(["cost", "margin"]);
-const COST_EXPORT_HEADERS = new Set(["Cost / carton", "Margin %"]);
+const COST_EXPORT_HEADERS = new Set(["Cost / crt", "Margin %"]);
 
 export function ProductList({ canSeeCost }: { canSeeCost: boolean }) {
   const columns = canSeeCost

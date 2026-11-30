@@ -58,7 +58,7 @@ export function AmountChangeForm({
       {!reviewing ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`new-${kind}`} className="text-sm font-medium">
-            New {kind} per carton (ETB)
+            New {kind} per crt (ETB)
           </label>
           <Input
             id={`new-${kind}`}
@@ -73,7 +73,7 @@ export function AmountChangeForm({
           />
           <p className="text-xs text-muted-foreground">
             Current:{" "}
-            {current === null ? "not set" : `${FormatMoney(current)} / carton`}
+            {current === null ? "not set" : `${FormatMoney(current)} / crt`}
             {kind === "price"
               ? ". Sales already recorded keep the price they were sold at."
               : ". Sales already recorded keep the cost they were recorded with."}

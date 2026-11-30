@@ -77,8 +77,8 @@ export async function ConsumeWaxForProduction(
 }
 
 const PACKAGING_NOUN: Record<PackagingKind, string> = {
-  CARTON: "carton",
-  PACKET: "packet",
+  CARTON: "crt",
+  PACKET: "pkt",
 };
 
 // A product's own carton or packet. A name already taken by packaging of
@@ -119,11 +119,7 @@ export async function FindPackagingMaterial(
   const noun = PACKAGING_NOUN[kind];
   const material = await tx.rawMaterial.findUnique({ where: { id } });
   if (!material || material.kind !== kind) {
-    throw new DomainError(
-      `${noun[0].toUpperCase()}${noun.slice(1)} not found`,
-      404,
-      "NOT_FOUND",
-    );
+    throw new DomainError(`${noun} not found`, 404, "NOT_FOUND");
   }
   if (!material.isActive) {
     throw new DomainError(`This ${noun} is inactive`, 400, "MATERIAL_INACTIVE");
@@ -270,7 +266,7 @@ function AssertWholeForKind(
 ) {
   if (material.kind !== "GENERAL" && !Number.isInteger(quantity)) {
     throw new DomainError(
-      `Count ${material.kind === "CARTON" ? "cartons" : "packets"} in whole numbers`,
+      `Count ${material.kind === "CARTON" ? "crt" : "pkt"} in whole numbers`,
       400,
       "WHOLE_NUMBER_REQUIRED",
     );

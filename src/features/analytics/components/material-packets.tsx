@@ -55,7 +55,7 @@ export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
 
   const treemapTable: ChartTable = {
     columns: [
-      { key: "packet", header: "Packet" },
+      { key: "packet", header: "pkt" },
       { key: "used", header: "Used", numeric: true },
       { key: "share", header: "Share", numeric: true },
       { key: "days", header: "Days left", numeric: true },
@@ -86,12 +86,12 @@ export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
   return (
     <div className="flex flex-col gap-8">
       <ChartPanel
-        title="Packets used, by packet"
-        description="Tile size = packets used this period; color = how long that packet's stock lasts."
+        title="pkt used, by pkt"
+        description="Tile size = pkt used this period; color = how long that pkt's stock lasts."
         summary={
           top
-            ? `${FormatMaterialQuantity(totalUsed, "PACKET")} used across ${items.length} packet${items.length === 1 ? "" : "s"}; ${top.label} took the most (${top.valueLabel}, ${Math.round((top.value / totalUsed) * 100)}%).`
-            : "No packets used this period."
+            ? `${FormatMaterialQuantity(totalUsed, "PACKET")} used across ${items.length} pkt; ${top.label} took the most (${top.valueLabel}, ${Math.round((top.value / totalUsed) * 100)}%).`
+            : "No pkt used this period."
         }
         table={treemapTable}
       >

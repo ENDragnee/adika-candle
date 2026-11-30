@@ -35,11 +35,11 @@ export function ReadShortage(error: unknown): ShortageInfo | null {
 const COPY: Record<ShortageCode, { title: string; hint: string }> = {
   INSUFFICIENT_PACKAGING: {
     title: "Not enough packaging for this sale",
-    hint: "Record the carton or packet delivery under Materials first, or sell less.",
+    hint: "Record the crt or pkt delivery under Materials first, or sell less.",
   },
   INSUFFICIENT_WAX: {
     title: "Not enough wax to accept this stock",
-    hint: "Record the wax delivery under Materials first, or accept fewer cartons.",
+    hint: "Record the wax delivery under Materials first, or accept fewer crt.",
   },
 };
 

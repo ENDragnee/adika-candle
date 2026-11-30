@@ -138,14 +138,13 @@ export function MaterialDetail({
           title="Used by"
           description={
             kind === "CARTON"
-              ? "Products shipped in this carton. Each whole carton of them sold uses one up automatically."
-              : "Products sold in this packet. Every sale of them uses it up automatically."
+              ? "Products shipped in this crt. Each whole crt of them sold uses one up automatically."
+              : "Products sold in this pkt. Every sale of them uses it up automatically."
           }
         >
           {balance.usedBy.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No product uses this {kind === "CARTON" ? "carton" : "packet"} any
-              more.
+              No product uses this {kind === "CARTON" ? "crt" : "pkt"} any more.
             </p>
           ) : (
             <ul className="flex flex-wrap gap-2">

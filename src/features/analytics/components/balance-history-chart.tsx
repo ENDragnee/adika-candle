@@ -30,10 +30,10 @@ export function BalanceHistoryChart({
   entries: BalanceEvent[];
   // Alert level, in the same unit as the chart.
   threshold?: string | null;
-  unit?: "kg" | "cartons";
+  unit?: "kg" | "crt";
 }) {
   const Format =
-    unit === "cartons"
+    unit === "crt"
       ? (value: number | string) => FormatPacking(value)
       : FormatKg;
   const chronological = [...entries].reverse();
@@ -54,7 +54,7 @@ export function BalanceHistoryChart({
         tooltipLabel: FormatDateTime(entry.createdAt),
         values: {
           balance: Number(
-            unit === "cartons"
+            unit === "crt"
               ? (entry.balanceAfterCartons ?? 0)
               : entry.balanceAfterKg,
           ),

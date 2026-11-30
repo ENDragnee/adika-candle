@@ -211,17 +211,17 @@ const productExportColumns: ExportColumn<ProductProductionRowDTO>[] = [
   { header: "Product", value: (row) => row.productName },
   { header: "SKU", value: (row) => row.productSku },
   {
-    header: "Carton size",
+    header: "crt size",
     value: (row) => CARTON_SIZE_META[row.cartonSize].label,
   },
-  { header: "Opening (cartons)", value: (row) => row.openingCartons },
-  { header: "Produced (cartons)", value: (row) => row.producedCartons },
-  { header: "Sold (cartons)", value: (row) => row.soldCartons },
+  { header: "Opening (crt)", value: (row) => row.openingCartons },
+  { header: "Produced (crt)", value: (row) => row.producedCartons },
+  { header: "Sold (crt)", value: (row) => row.soldCartons },
   {
-    header: "Count corrections (cartons)",
+    header: "Count corrections (crt)",
     value: (row) => row.adjustedCartons,
   },
-  { header: "Closing (cartons)", value: (row) => row.closingCartons },
+  { header: "Closing (crt)", value: (row) => row.closingCartons },
   { header: "Wax used (kg)", value: (row) => row.waxKg },
 ];
 
@@ -414,7 +414,7 @@ export function ProductionTab() {
 
       <Section
         title="Packaging"
-        description="Cartons (crt) and packets (pkt). Sales use them up automatically: 1 crt + 30 pkt per whole carton sold, 1 pkt per loose packet; voided sales give them back."
+        description="crt and pkt. Sales use them up automatically: 1 crt + 30 pkt per whole crt sold, 1 pkt per loose pkt; voided sales give them back."
         actions={
           data && (
             <ExportMenu

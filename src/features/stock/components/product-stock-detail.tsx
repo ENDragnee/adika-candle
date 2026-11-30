@@ -139,7 +139,7 @@ export function ProductStockDetail({
             <BalanceHistoryChart
               entries={recent?.data ?? []}
               threshold={balance.thresholdCartons}
-              unit="cartons"
+              unit="crt"
             />
           </CardContent>
         </Card>

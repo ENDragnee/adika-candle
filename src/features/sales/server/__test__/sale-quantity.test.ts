@@ -51,7 +51,7 @@ describe("AssertSaleUnitsAllowed", () => {
     ).toThrow(DomainError);
     expect(() =>
       AssertSaleUnitsAllowed("PACKET", { cartons: 1, packets: 0 }),
-    ).toThrow(/packets only/);
+    ).toThrow(/pkt only/);
     expect(() =>
       AssertSaleUnitsAllowed("BOTH", { cartons: 1, packets: 3 }),
     ).not.toThrow();

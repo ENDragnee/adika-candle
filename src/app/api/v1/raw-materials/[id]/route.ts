@@ -103,13 +103,12 @@ export const PATCH = CreateApiRoute<
         orderBy: { name: "asc" },
       });
       if (users.length > 0) {
-        const noun =
-          users[0].cartonMaterialId === params?.id ? "carton" : "packet";
+        const noun = users[0].cartonMaterialId === params?.id ? "crt" : "pkt";
         const one = users.length === 1;
         return NextResponse.json(
           {
             error: `${users.map((user) => user.name).join(", ")} ${one ? "is" : "are"} still sold in this ${noun}. Move ${one ? "it" : "them"} to another ${noun} or deactivate ${one ? "it" : "them"} first.`,
-            code: noun === "carton" ? "CARTON_IN_USE" : "PACKET_IN_USE",
+            code: noun === "crt" ? "CARTON_IN_USE" : "PACKET_IN_USE",
           },
           { status: 409 },
         );

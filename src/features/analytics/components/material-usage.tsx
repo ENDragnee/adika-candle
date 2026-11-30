@@ -44,7 +44,7 @@ export function MaterialUsage({ data }: { data: ProductionReportDTO }) {
     },
     {
       key: "crt",
-      title: "Cartons",
+      title: "crt",
       color: MEASURE_COLOR.crt,
       values: crt,
       format: (value) => FormatMaterialQuantity(value, "CARTON"),
@@ -53,7 +53,7 @@ export function MaterialUsage({ data }: { data: ProductionReportDTO }) {
     },
     {
       key: "pkt",
-      title: "Packets",
+      title: "pkt",
       color: MEASURE_COLOR.pkt,
       values: pkt,
       format: (value) => FormatMaterialQuantity(value, "PACKET"),
@@ -65,12 +65,12 @@ export function MaterialUsage({ data }: { data: ProductionReportDTO }) {
       action: (
         <SegmentedControl
           name="packet-mode"
-          legend="Show packets as"
+          legend="Show pkt as"
           value={packetMode}
           onChange={setPacketMode}
           options={[
             { value: "total", label: "Total" },
-            { value: "type", label: "By packet" },
+            { value: "type", label: "By pkt" },
           ]}
         />
       ),
@@ -86,7 +86,7 @@ export function MaterialUsage({ data }: { data: ProductionReportDTO }) {
       ? "No periods to show."
       : `Over ${points.length} periods: ${FormatMaterialQuantity(Total(wax), "GENERAL")} of wax, ${FormatMaterialQuantity(Total(crt), "CARTON")} and ${FormatMaterialQuantity(Total(pkt), "PACKET")} used.${
           Total(pkt) > 0
-            ? ` Most packets went in ${points[busiestIndex].label} (${FormatMaterialQuantity(pkt[busiestIndex], "PACKET")}).`
+            ? ` Most pkt went in ${points[busiestIndex].label} (${FormatMaterialQuantity(pkt[busiestIndex], "PACKET")}).`
             : ""
         }`;
 
@@ -94,8 +94,8 @@ export function MaterialUsage({ data }: { data: ProductionReportDTO }) {
     columns: [
       { key: "period", header: "Period" },
       { key: "wax", header: "Wax", numeric: true },
-      { key: "crt", header: "Cartons", numeric: true },
-      { key: "pkt", header: "Packets", numeric: true },
+      { key: "crt", header: "crt", numeric: true },
+      { key: "pkt", header: "pkt", numeric: true },
       ...(byType
         ? packetSeries.map((series) => ({
             key: series.key,
@@ -127,7 +127,7 @@ export function MaterialUsage({ data }: { data: ProductionReportDTO }) {
   return (
     <ChartPanel
       title="Usage over time"
-      description="Wax used in production; cartons and packets used by sales (net of voids). Each measure on its own scale, one shared time axis."
+      description="Wax used in production; crt and pkt used by sales (net of voids). Each measure on its own scale, one shared time axis."
       summary={summary}
       table={table}
     >

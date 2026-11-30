@@ -134,7 +134,7 @@ function EditProductForm({
           htmlFor="edit-product-carton-size"
           className="text-sm font-medium"
         >
-          Carton size
+          crt size
         </label>
         <Select
           value={cartonSize}
@@ -164,7 +164,7 @@ function EditProductForm({
           htmlFor="edit-product-low-stock-threshold"
           className="text-sm font-medium"
         >
-          Low-stock alert (cartons)
+          Low-stock alert (crt)
         </label>
         <Input
           id="edit-product-low-stock-threshold"
@@ -235,16 +235,14 @@ function ProductOverview({
           <dd className="text-sm font-medium">{product.category.name}</dd>
         </div>
         <div className="flex justify-between border-b border-border pb-2">
-          <dt className="text-sm text-muted-foreground">Carton size</dt>
+          <dt className="text-sm text-muted-foreground">crt size</dt>
           <dd className="text-sm font-medium">
             {CARTON_SIZE_META[product.cartonSize].label} ·{" "}
             {CARTON_SIZE_META[product.cartonSize].description}
           </dd>
         </div>
         <div className="flex justify-between border-b border-border pb-2">
-          <dt className="text-sm text-muted-foreground">
-            Current price / carton
-          </dt>
+          <dt className="text-sm text-muted-foreground">Current price / crt</dt>
           <dd className="text-sm font-medium">
             {FormatMoney(product.currentPrice)}
           </dd>
@@ -397,8 +395,8 @@ function CostHistoryTab({
               <DialogHeader>
                 <DialogTitle>Set new cost</DialogTitle>
                 <DialogDescription>
-                  What one carton of {product?.name} costs to make. Used for
-                  profit and margin.
+                  What one crt of {product?.name} costs to make. Used for profit
+                  and margin.
                 </DialogDescription>
               </DialogHeader>
               <SetCostForm
@@ -501,7 +499,7 @@ function ProductSummary({
         </SummaryFact>
       </Link>
       <SummaryFact
-        label="Price / carton"
+        label="Price / crt"
         hint={price === null ? "Not set — can't be sold" : undefined}
       >
         {FormatMoney(product.currentPrice)}
@@ -509,7 +507,7 @@ function ProductSummary({
       {canSeeCost && (
         <>
           <SummaryFact
-            label="Cost / carton"
+            label="Cost / crt"
             hint={cost === null ? "Not set" : undefined}
           >
             {FormatMoney(product.currentCost)}

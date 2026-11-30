@@ -274,7 +274,7 @@ async function seedPackaging() {
 }
 
 async function BackfillOwnPackaging(kind: PackagingKind) {
-  const noun = kind === "CARTON" ? "carton" : "packet";
+  const noun = kind === "CARTON" ? "crt" : "pkt";
   const unpacked = await prisma.product.findMany({
     where:
       kind === "CARTON"
@@ -334,7 +334,7 @@ async function RetireSharedCarton() {
       data: { isActive: false },
     });
     console.log(
-      `Retired the shared carton "${carton.name}" (${carton.balance?.quantityKg ?? 0} crt on hand). Record each product's cartons on its own carton material.`,
+      `Retired the shared crt "${carton.name}" (${carton.balance?.quantityKg ?? 0} crt on hand). Record each product's crt on its own crt material.`,
     );
   }
 }
