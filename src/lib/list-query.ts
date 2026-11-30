@@ -7,6 +7,10 @@ import { z } from "zod";
 export const SortDirectionSchema = z.enum(["asc", "desc"]);
 export type SortDirection = z.infer<typeof SortDirectionSchema>;
 
+// Sort key for a list's own default order when no column stands for it
+// (e.g. the owner's product order). Its direction is ignored.
+export const DEFAULT_SORT = "default";
+
 export function ListQuerySchema<const K extends string>(
   sortKeys: readonly [K, ...K[]],
   defaultSort: NoInfer<K>,

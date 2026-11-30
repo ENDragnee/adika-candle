@@ -1,3 +1,4 @@
+import { SortByProductOrder } from "@/features/products/product-order";
 import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
 import {
   ClassifyStock,
@@ -62,7 +63,6 @@ export async function LoadStockHealthInput(now = new Date()) {
     prisma.product.findMany({
       where: { isActive: true },
       include: { stockBalance: true },
-      orderBy: { name: "asc" },
     }),
     prisma.sale.groupBy({
       by: ["productId"],
@@ -74,20 +74,22 @@ export async function LoadStockHealthInput(now = new Date()) {
     sold.map((row) => [row.productId, Number(row._sum.quantityKg ?? 0)]),
   );
 
-  return products.map((product) => {
-    const Cartons = (kg: number) => KgToCartons(kg, product.cartonSize);
-    return {
-      productId: product.id,
-      productName: product.name,
-      productSku: product.sku,
-      quantityCartons: Cartons(Number(product.stockBalance?.quantityKg ?? 0)),
-      thresholdCartons:
-        product.lowStockThresholdKg === null
-          ? null
-          : Cartons(Number(product.lowStockThresholdKg)),
-      soldCartons: Cartons(soldKgByProduct.get(product.id) ?? 0),
-    };
-  });
+  return SortByProductOrder(products, (product) => product.name).map(
+    (product) => {
+      const Cartons = (kg: number) => KgToCartons(kg, product.cartonSize);
+      return {
+        productId: product.id,
+        productName: product.name,
+        productSku: product.sku,
+        quantityCartons: Cartons(Number(product.stockBalance?.quantityKg ?? 0)),
+        thresholdCartons:
+          product.lowStockThresholdKg === null
+            ? null
+            : Cartons(Number(product.lowStockThresholdKg)),
+        soldCartons: Cartons(soldKgByProduct.get(product.id) ?? 0),
+      };
+    },
+  );
 }
 
 // Materials (wax, kir, crt, pkt) sit beside the products against their

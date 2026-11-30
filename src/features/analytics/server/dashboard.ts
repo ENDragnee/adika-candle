@@ -1,3 +1,4 @@
+import { SortByProductOrder } from "@/features/products/product-order";
 import type { RawMaterialKind } from "@/features/raw-materials/material-units";
 import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
 import { NeedsStockAttention } from "@/features/stock/stock-status";
@@ -204,7 +205,6 @@ export async function BuildManagerDashboard(now = new Date()) {
           prices: { where: { effectiveTo: null }, select: { id: true } },
           costs: { where: { effectiveTo: null }, select: { id: true } },
         },
-        orderBy: { name: "asc" },
       }),
       LoadMaterialHealth(),
     ]);
@@ -262,7 +262,7 @@ export async function BuildManagerDashboard(now = new Date()) {
     );
   }
 
-  for (const product of catalog) {
+  for (const product of SortByProductOrder(catalog, (row) => row.name)) {
     if (product.prices.length === 0) {
       attention.push(
         Item({

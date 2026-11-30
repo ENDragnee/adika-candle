@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { CompareProductNames } from "@/features/products/product-order";
 import { type DateRangeValue, ResolveDateRange } from "@/lib/date-range";
 import type { ExportColumn } from "@/lib/export/export-column";
 import {
@@ -40,9 +41,10 @@ import type { ProductMarginRowDTO } from "../validators/analytics.schema";
 import { StatTile } from "./stat-tile";
 import { TrendLineChart } from "./trend-line-chart";
 
-type SortKey = "totalProfit" | "realizedMarginPercent" | "revenue";
+type SortKey = "default" | "totalProfit" | "realizedMarginPercent" | "revenue";
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "default", label: "Default order" },
   { value: "totalProfit", label: "Sort by profit" },
   { value: "realizedMarginPercent", label: "Sort by margin" },
   { value: "revenue", label: "Sort by revenue" },
@@ -180,7 +182,7 @@ function NullableNumber(value: string | null) {
 export function ProfitabilityTab() {
   const [range, setRange] = useState<DateRangeValue>({ preset: "30d" });
   const { data, isLoading } = useProfitability(ResolveDateRange(range), true);
-  const [sortKey, setSortKey] = useState<SortKey>("totalProfit");
+  const [sortKey, setSortKey] = useState<SortKey>("default");
   const unit = usePackingUnit((state) => state.unit);
   const columns = BuildColumns(unit);
 
@@ -188,6 +190,9 @@ export function ProfitabilityTab() {
     if (!data) return [];
     // Rows with no figure sort last regardless of direction.
     return [...data.products].sort((a, b) => {
+      if (sortKey === "default") {
+        return CompareProductNames(a.productName, b.productName);
+      }
       const left = a[sortKey];
       const right = b[sortKey];
       if (left === null) return 1;

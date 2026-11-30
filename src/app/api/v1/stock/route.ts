@@ -1,3 +1,8 @@
+import { DEFAULT_PRODUCT_SORT } from "@/features/products/product-order";
+import {
+  FindProductPageInDefaultOrder,
+  type ProductPageQuery,
+} from "@/features/products/server/default-order";
 import {
   StockBalanceQuerySchema,
   StockBalanceSchema,
@@ -32,18 +37,19 @@ export const GET = CreateApiRoute({
         ],
       }),
     };
+    const { skip, take } = ToSkipTake(query);
+    const FindPage = (page: ProductPageQuery) =>
+      prisma.product.findMany({ ...page, include: { stockBalance: true } });
     const orderBy: Prisma.ProductOrderByWithRelationInput[] =
       query.sort === "quantity"
         ? [{ stockBalance: { quantityKg: query.dir } }, { name: "asc" }]
         : [{ name: query.dir }];
 
+    // Default sort: the owner's product order (product-order.ts).
     const [products, total] = await Promise.all([
-      prisma.product.findMany({
-        where,
-        include: { stockBalance: true },
-        orderBy,
-        ...ToSkipTake(query),
-      }),
+      query.sort === DEFAULT_PRODUCT_SORT
+        ? FindProductPageInDefaultOrder(where, { skip, take }, FindPage)
+        : FindPage({ where, orderBy, skip, take }),
       prisma.product.count({ where }),
     ]);
     return {

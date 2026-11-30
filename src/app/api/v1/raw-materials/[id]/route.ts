@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SortByProductOrder } from "@/features/products/product-order";
 import type {
   RawMaterialDTO,
   UpdateRawMaterialInput,
@@ -91,17 +92,18 @@ export const PATCH = CreateApiRoute<
     // An active product still sold in this carton or packet would keep
     // using it up on every sale, so packaging in use can't be switched off.
     if (body.isActive === false) {
-      const users = await prisma.product.findMany({
-        where: {
-          isActive: true,
-          OR: [
-            { packetMaterialId: params?.id },
-            { cartonMaterialId: params?.id },
-          ],
-        },
-        select: { name: true, cartonMaterialId: true },
-        orderBy: { name: "asc" },
-      });
+      const users = await prisma.product
+        .findMany({
+          where: {
+            isActive: true,
+            OR: [
+              { packetMaterialId: params?.id },
+              { cartonMaterialId: params?.id },
+            ],
+          },
+          select: { name: true, cartonMaterialId: true },
+        })
+        .then((rows) => SortByProductOrder(rows, (row) => row.name));
       if (users.length > 0) {
         const noun = users[0].cartonMaterialId === params?.id ? "crt" : "pkt";
         const one = users.length === 1;
