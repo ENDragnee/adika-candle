@@ -12,6 +12,38 @@ undo.
 
 ---
 
+## 2026-11-30 — Default product order
+
+**Decided:** every place products are listed opens in the owner's order:
+**Marel, Plus, Color, Small, Medium, Big, Ashu**, then any other product
+by name. This extends "Pinned products" (2026-11-27) from three names to
+seven and changes one rule: the order is now the *default sort*, not a
+pin that overrides every sort.
+
+- **One source.** `PINNED_PRODUCT_NAMES` in
+  `src/features/products/product-order.ts`. Same exact-name matching as
+  before. `CompareProductNames` / `SortByProductOrder` order rows in
+  memory; `FindProductPageInDefaultOrder`
+  (`src/features/products/server/default-order.ts`) does it for a
+  paginated Prisma query (pinned rows fetched apart, rest paginated after
+  them with `PinnedPageWindow`).
+- **Other sorts still work, unpinned.** `GET /api/v1/products` and
+  `GET /api/v1/stock` take `sort=default` (the new default) besides their
+  old keys. Picking name, SKU, date or quantity is a plain sort — pinned
+  products no longer stay on top. Asked for: "the other sorts should also
+  be available but this sort should always be the default".
+- **Getting back.** `useListParams` with default `DEFAULT_SORT`
+  (`src/lib/list-query.ts`) cycles a header asc → desc → default. The
+  Products and Stock lists also have a sort switcher (`SortSelect`,
+  `src/components/ui/sort-select.tsx`) with "Default order" first; it's
+  the only sort control on phones, where the table shows as cards.
+- **Analytics.** Stock health and Profitability tables gained a "Default
+  order" option and open on it (they opened on urgency and profit). Best
+  sellers stays a ranking. Server lists that were name-ordered (stock
+  health input, production report, dashboard missing-price items,
+  "still sold in this crt" message, stock-alert ties among products) use
+  the default order.
+
 ## 2026-11-30 — Every product gets its own carton
 
 **Decided:** cartons work like packets. Each product links to a CARTON

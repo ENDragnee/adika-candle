@@ -36,6 +36,12 @@ Manager sees prices but no money overview. Unit conversions and recipes
 were removed (their tables are unused leftovers). See `docs/DECISIONS.md`.
 New permission `customer:create` — re-run `pnpm db:seed`.
 
+**Product order (2026-11-30):** every product list opens in the order
+Marel, Plus, Color, Small, Medium, Big, Ashu, then the rest by name
+(`src/features/products/product-order.ts`; `sort=default` on the
+products and stock APIs). Other sorts stay available and are plain
+sorts. See `docs/DECISIONS.md`, "Default product order".
+
 **Packaging (2026-11-28):** cartons and packets are raw materials
 (`RawMaterial.kind` `CARTON` | `PACKET`, counted in `crt` / `pkt`; general
 materials stay in kg — `src/features/raw-materials/material-units.ts`).

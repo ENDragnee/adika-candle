@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
+import { type SortOption, SortSelect } from "@/components/ui/sort-select";
 import type { ExportColumn } from "@/lib/export/export-column";
 import { FormatRelative } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
@@ -19,6 +20,16 @@ import { FetchStockBalances } from "../services/stock.service";
 import { ClassifyStock } from "../stock-status";
 import type { StockBalanceDTO } from "../validators/stock.schema";
 import { STOCK_STATUS_META, StockStatusBadge } from "./stock-status-badge";
+
+type StockSort = "default" | "name" | "quantity";
+
+const SORT_OPTIONS: SortOption<StockSort>[] = [
+  { key: "default", dir: "asc", label: "Default order" },
+  { key: "name", dir: "asc", label: "Name A–Z" },
+  { key: "name", dir: "desc", label: "Name Z–A" },
+  { key: "quantity", dir: "asc", label: "Least remaining" },
+  { key: "quantity", dir: "desc", label: "Most remaining" },
+];
 
 function StatusOf(balance: StockBalanceDTO) {
   return ClassifyStock(
@@ -35,7 +46,7 @@ export function StockBalanceList({
   // Manager's read-only view, which has no detail page.
   detailHrefBase?: string;
 }) {
-  const list = useListParams<"name" | "quantity">("name");
+  const list = useListParams<StockSort>("default");
   const { data: result, isLoading, isFetching } = useStockBalances(list.params);
 
   const columns: DataTableColumn<StockBalanceDTO>[] = [
@@ -128,11 +139,20 @@ export function StockBalanceList({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ListSearch
-          placeholder="Search name or SKU…"
-          onSearch={list.setSearch}
-          className="w-full sm:w-64"
-        />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <ListSearch
+            placeholder="Search name or SKU…"
+            onSearch={list.setSearch}
+            className="w-full sm:w-64"
+          />
+          <SortSelect
+            options={SORT_OPTIONS}
+            sortKey={list.sortKey}
+            dir={list.dir}
+            onChange={list.SetSort}
+            className="w-full sm:w-44"
+          />
+        </div>
         <ExportMenu
           filename="stock-balances"
           title="Stock balances"

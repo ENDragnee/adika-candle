@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { CompareProductNames } from "@/features/products/product-order";
 import {
   FormatMaterialQuantity,
   MATERIAL_KIND_META,
@@ -48,9 +49,15 @@ import type {
   StockHealthRowDTO,
 } from "../validators/analytics.schema";
 
-type SortKey = "urgency" | "daysOfCover" | "quantityCartons" | "productName";
+type SortKey =
+  | "default"
+  | "urgency"
+  | "daysOfCover"
+  | "quantityCartons"
+  | "productName";
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "default", label: "Default order" },
   { value: "urgency", label: "Most urgent first" },
   { value: "daysOfCover", label: "Fewest days left" },
   { value: "quantityCartons", label: "Least remaining" },
@@ -216,7 +223,7 @@ export function StockHealthTab() {
     StockStatus | "ATTENTION" | null
   >(() => InitialStatus(searchParams.get("status")));
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("urgency");
+  const [sortKey, setSortKey] = useState<SortKey>("default");
   const unit = usePackingUnit((state) => state.unit);
   const columns = BuildColumns(unit);
 
@@ -237,6 +244,9 @@ export function StockHealthTab() {
     });
 
     rows.sort((a, b) => {
+      if (sortKey === "default") {
+        return CompareProductNames(a.productName, b.productName);
+      }
       if (sortKey === "productName") {
         return a.productName.localeCompare(b.productName);
       }

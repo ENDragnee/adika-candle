@@ -1,3 +1,4 @@
+import { SortByProductOrder } from "@/features/products/product-order";
 import type {
   Prisma,
   RawMaterialEntryType,
@@ -547,7 +548,6 @@ export async function BuildProductionReport(
       prisma.product.findMany({
         where: { isActive: true },
         include: { stockBalance: true },
-        orderBy: { name: "asc" },
       }),
       prisma.rawMaterialLedgerEntry.findMany({
         where: { createdAt: { gte: since } },
@@ -570,15 +570,17 @@ export async function BuildProductionReport(
       kind: material.kind,
       balanceKg: material.balance?.quantityKg ?? ZERO,
     })),
-    products: products.map((product) => ({
-      id: product.id,
-      name: product.name,
-      sku: product.sku,
-      cartonSize: product.cartonSize,
-      balanceKg: product.stockBalance?.quantityKg ?? ZERO,
-      packetMaterialId: product.packetMaterialId,
-      cartonMaterialId: product.cartonMaterialId,
-    })),
+    products: SortByProductOrder(products, (product) => product.name).map(
+      (product) => ({
+        id: product.id,
+        name: product.name,
+        sku: product.sku,
+        cartonSize: product.cartonSize,
+        balanceKg: product.stockBalance?.quantityKg ?? ZERO,
+        packetMaterialId: product.packetMaterialId,
+        cartonMaterialId: product.cartonMaterialId,
+      }),
+    ),
     materialEntries,
     stockEntries,
   });

@@ -1,3 +1,4 @@
+import { CompareProductNames } from "@/features/products/product-order";
 import type { MaterialHealthRow } from "@/features/raw-materials/server/material-health";
 import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
 import {
@@ -62,7 +63,9 @@ export function BuildStockAlerts(
   return alerts.sort(
     (a, b) =>
       (URGENCY.get(a.status) ?? 0) - (URGENCY.get(b.status) ?? 0) ||
-      a.name.localeCompare(b.name),
+      (a.subject === "PRODUCT" && b.subject === "PRODUCT"
+        ? CompareProductNames(a.name, b.name)
+        : a.name.localeCompare(b.name)),
   );
 }
 

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { CanSeeCost } from "@/features/products/cost-access";
+import { DEFAULT_PRODUCT_SORT } from "@/features/products/product-order";
 import {
-  PINNED_PRODUCT_NAMES,
-  PinnedPageWindow,
-  SortPinnedFirst,
-} from "@/features/products/product-order";
+  FindProductPageInDefaultOrder,
+  type ProductPageQuery,
+} from "@/features/products/server/default-order";
 import { ResolvePackaging } from "@/features/products/server/product-packaging";
 import {
   ACTIVE_PRICE_INCLUDE,
@@ -55,44 +55,23 @@ export const GET = CreateApiRoute({
           ],
         }
       : {};
-    const orderBy: Prisma.ProductOrderByWithRelationInput[] = [
-      { [query.sort]: query.dir },
-      { id: "asc" },
-    ];
-    // Pinned products (Marel, Plus, Color) come first whatever the sort.
-    // Prisma can't order by a custom list, so they're fetched on their
-    // own (there are only a few) and the rest is paginated after them —
-    // see docs/DECISIONS.md, "Pinned products".
-    const isPinned: Prisma.ProductWhereInput = {
-      OR: PINNED_PRODUCT_NAMES.map((name) => ({
-        name: { equals: name, mode: "insensitive" },
-      })),
-    };
-    const [pinnedRows, total] = await Promise.all([
-      prisma.product.findMany({
-        where: { AND: [where, isPinned] },
-        orderBy,
-        include: ACTIVE_PRICE_INCLUDE,
-      }),
+    const { skip, take } = ToSkipTake(query);
+    const FindPage = (page: ProductPageQuery) =>
+      prisma.product.findMany({ ...page, include: ACTIVE_PRICE_INCLUDE });
+    // The default sort is the owner's product order (Marel, Plus, Color,
+    // Small, Medium, Big, Ashu, then the rest by name); any other sort is
+    // a plain sort — see docs/DECISIONS.md, "Default product order".
+    const [products, total] = await Promise.all([
+      query.sort === DEFAULT_PRODUCT_SORT
+        ? FindProductPageInDefaultOrder(where, { skip, take }, FindPage)
+        : FindPage({
+            where,
+            orderBy: [{ [query.sort]: query.dir }, { id: "asc" }],
+            skip,
+            take,
+          }),
       prisma.product.count({ where }),
     ]);
-    const pinned = SortPinnedFirst(pinnedRows);
-    const { skip, take } = ToSkipTake(query);
-    const page = PinnedPageWindow(skip, take, pinned.length);
-    const rest =
-      page.restTake > 0
-        ? await prisma.product.findMany({
-            where: { AND: [where, { NOT: isPinned }] },
-            orderBy,
-            include: ACTIVE_PRICE_INCLUDE,
-            skip: page.restSkip,
-            take: page.restTake,
-          })
-        : [];
-    const products = [
-      ...pinned.slice(page.pinnedStart, page.pinnedEnd),
-      ...rest,
-    ];
     return {
       data: products.map((product) =>
         ToProductDTO(product, CanSeeCost(session?.permissions)),

@@ -1,17 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
+  CompareProductNames,
   PINNED_PRODUCT_NAMES,
   PinnedPageWindow,
   PinnedProductRank,
+  SortByProductOrder,
   SortPinnedFirst,
 } from "../product-order";
 
 describe("PinnedProductRank", () => {
-  it("ranks Marel, Plus, Color in that order", () => {
-    expect(PINNED_PRODUCT_NAMES).toEqual(["Marel", "Plus", "Color"]);
+  it("ranks Marel, Plus, Color, Small, Medium, Big, Ashu in that order", () => {
+    expect(PINNED_PRODUCT_NAMES).toEqual([
+      "Marel",
+      "Plus",
+      "Color",
+      "Small",
+      "Medium",
+      "Big",
+      "Ashu",
+    ]);
     expect(PinnedProductRank("Marel")).toBe(0);
     expect(PinnedProductRank("Plus")).toBe(1);
     expect(PinnedProductRank("Color")).toBe(2);
+    expect(PinnedProductRank("Small")).toBe(3);
+    expect(PinnedProductRank("Medium")).toBe(4);
+    expect(PinnedProductRank("Big")).toBe(5);
+    expect(PinnedProductRank("Ashu")).toBe(6);
   });
 
   it("ignores case and surrounding whitespace", () => {
@@ -66,6 +80,49 @@ describe("SortPinnedFirst", () => {
     const items = [{ name: "Beta" }, { name: "Marel" }];
     SortPinnedFirst(items);
     expect(names(items)).toEqual(["Beta", "Marel"]);
+  });
+});
+
+describe("SortByProductOrder", () => {
+  it("lists the owner's order first, then the rest by name", () => {
+    const items = [
+      "Zeta",
+      "Ashu",
+      "Big",
+      "Alpha",
+      "medium",
+      "Small",
+      "Color",
+      "Plus",
+      "Marel",
+    ].map((name) => ({ name }));
+    expect(
+      SortByProductOrder(items, (item) => item.name).map((item) => item.name),
+    ).toEqual([
+      "Marel",
+      "Plus",
+      "Color",
+      "Small",
+      "medium",
+      "Big",
+      "Ashu",
+      "Alpha",
+      "Zeta",
+    ]);
+  });
+
+  it("does not mutate the input", () => {
+    const items = [{ name: "Ashu" }, { name: "Marel" }];
+    SortByProductOrder(items, (item) => item.name);
+    expect(items.map((item) => item.name)).toEqual(["Ashu", "Marel"]);
+  });
+});
+
+describe("CompareProductNames", () => {
+  it("puts a pinned product before any other", () => {
+    expect(CompareProductNames("Ashu", "Aardvark")).toBeLessThan(0);
+    expect(CompareProductNames("Aardvark", "Ashu")).toBeGreaterThan(0);
+    expect(CompareProductNames("Alpha", "Beta")).toBeLessThan(0);
   });
 });
 

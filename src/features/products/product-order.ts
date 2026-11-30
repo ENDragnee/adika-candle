@@ -1,11 +1,25 @@
-// Products the owner wants listed first on Sales and Products, in this
-// order. These are exact product NAMES — "Plus" is the product called
-// Plus, not the PLUS carton size, and "Color" is the product called
-// Color. Matched case-insensitively after trimming, never as a prefix
-// ("Marel 7kg" is not Marel). Everything else follows in the list's own
-// order. Client-safe. See docs/DECISIONS.md (2026-11-27, "Pinned
-// products").
-export const PINNED_PRODUCT_NAMES = ["Marel", "Plus", "Color"] as const;
+import { DEFAULT_SORT } from "@/lib/list-query";
+
+// The owner's default product order, used wherever products are listed
+// until the user picks another sort. These are exact product NAMES —
+// "Plus" is the product called Plus, not the PLUS carton size, and
+// "Color" is the product called Color. Matched case-insensitively after
+// trimming, never as a prefix ("Marel 7kg" is not Marel). Any other
+// product follows, by name. Client-safe. See docs/DECISIONS.md
+// (2026-11-27, "Pinned products"; 2026-11-30, "Default product order").
+export const PINNED_PRODUCT_NAMES = [
+  "Marel",
+  "Plus",
+  "Color",
+  "Small",
+  "Medium",
+  "Big",
+  "Ashu",
+] as const;
+
+// Sort key, on lists that take one, for the order above. It's every
+// product list's default; the other keys are plain sorts.
+export const DEFAULT_PRODUCT_SORT = DEFAULT_SORT;
 
 function NormalizeName(name: string): string {
   return name.trim().toLowerCase();
@@ -20,6 +34,14 @@ export function PinnedProductRank(name: string): number | null {
   return PINNED_RANKS.get(NormalizeName(name)) ?? null;
 }
 
+// Comparator for the default order: pinned products by rank, then the
+// rest by name.
+export function CompareProductNames(a: string, b: string): number {
+  const rank = (name: string) =>
+    PinnedProductRank(name) ?? PINNED_PRODUCT_NAMES.length;
+  return rank(a) - rank(b) || a.localeCompare(b);
+}
+
 // Stable: pinned products first by rank, the rest keep their order.
 export function SortPinnedFirst<T extends { name: string }>(items: T[]): T[] {
   const rank = (item: T) =>
@@ -28,6 +50,14 @@ export function SortPinnedFirst<T extends { name: string }>(items: T[]): T[] {
     .map((item, index) => ({ item, index }))
     .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
     .map(({ item }) => item);
+}
+
+// The default order over any rows, given how to read a row's name.
+export function SortByProductOrder<T>(
+  items: T[],
+  nameOf: (item: T) => string,
+): T[] {
+  return [...items].sort((a, b) => CompareProductNames(nameOf(a), nameOf(b)));
 }
 
 export interface PinnedPageWindow {

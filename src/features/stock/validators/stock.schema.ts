@@ -129,11 +129,11 @@ export const AcceptStockInputSchema = z.object({
 
 export type AcceptStockInput = z.infer<typeof AcceptStockInputSchema>;
 
-export const STOCK_SORT_KEYS = ["name", "quantity"] as const;
+export const STOCK_SORT_KEYS = ["default", "name", "quantity"] as const;
 
 export const StockBalanceQuerySchema = ListQuerySchema(
   STOCK_SORT_KEYS,
-  "name",
+  "default",
 ).extend({
   productId: z.string().optional(),
 });

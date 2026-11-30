@@ -159,8 +159,13 @@ export const ACTIVE_PRICE_INCLUDE = {
   _count: { select: { stockLedgerEntries: true } },
 } as const;
 
-export const PRODUCT_SORT_KEYS = ["name", "sku", "createdAt"] as const;
+export const PRODUCT_SORT_KEYS = [
+  "default",
+  "name",
+  "sku",
+  "createdAt",
+] as const;
 
 // Searches name and SKU.
-export const ProductQuerySchema = ListQuerySchema(PRODUCT_SORT_KEYS, "name");
+export const ProductQuerySchema = ListQuerySchema(PRODUCT_SORT_KEYS, "default");
 export type ProductQuery = z.input<typeof ProductQuerySchema>;

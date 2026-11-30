@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
+import { type SortOption, SortSelect } from "@/components/ui/sort-select";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
 import { FormatMoney, FormatPercent } from "@/lib/format";
@@ -42,6 +43,17 @@ function Missing({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
+
+type ProductSort = "default" | "name" | "sku" | "createdAt";
+
+const SORT_OPTIONS: SortOption<ProductSort>[] = [
+  { key: "default", dir: "asc", label: "Default order" },
+  { key: "name", dir: "asc", label: "Name A–Z" },
+  { key: "name", dir: "desc", label: "Name Z–A" },
+  { key: "sku", dir: "asc", label: "SKU" },
+  { key: "createdAt", dir: "desc", label: "Newest first" },
+  { key: "createdAt", dir: "asc", label: "Oldest first" },
+];
 
 const allColumns: DataTableColumn<ProductDTO>[] = [
   {
@@ -151,17 +163,26 @@ export function ProductList({ canSeeCost }: { canSeeCost: boolean }) {
     : allExportColumns.filter(
         (column) => !COST_EXPORT_HEADERS.has(column.header),
       );
-  const list = useListParams<"name" | "sku" | "createdAt">("name");
+  const list = useListParams<ProductSort>("default");
   const { data: result, isLoading, isFetching } = useProducts(list.params);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ListSearch
-          placeholder="Search name or SKU…"
-          onSearch={list.setSearch}
-          className="w-full sm:w-64"
-        />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <ListSearch
+            placeholder="Search name or SKU…"
+            onSearch={list.setSearch}
+            className="w-full sm:w-64"
+          />
+          <SortSelect
+            options={SORT_OPTIONS}
+            sortKey={list.sortKey}
+            dir={list.dir}
+            onChange={list.SetSort}
+            className="w-full sm:w-44"
+          />
+        </div>
         <ExportMenu
           filename="products"
           title="Products"
