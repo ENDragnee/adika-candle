@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   DataTable,
   type DataTableColumn,
@@ -9,6 +10,7 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
 import { type SortOption, SortSelect } from "@/components/ui/sort-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { NeedsStockAttention } from "@/features/stock/stock-status";
@@ -20,9 +22,26 @@ import { cn } from "@/lib/utils";
 import { useRawMaterialBalances } from "../hooks/use-raw-materials";
 import { MATERIAL_KIND_BADGE } from "../labels";
 import { ClassifyMaterial } from "../material-status";
-import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
+import {
+  FormatMaterialQuantity,
+  MATERIAL_KIND_META,
+  RAW_MATERIAL_KINDS,
+  type RawMaterialKind,
+} from "../material-units";
 import { FetchRawMaterialBalances } from "../services/raw-material.service";
 import type { RawMaterialBalanceDTO } from "../validators/raw-material.schema";
+
+// All, then one tab per kind — the same split as the receive dialog.
+type KindTab = "ALL" | RawMaterialKind;
+
+const KIND_TABS: { value: KindTab; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "GENERAL", label: "Materials (kg)" },
+  ...RAW_MATERIAL_KINDS.filter((kind) => kind !== "GENERAL").map((kind) => ({
+    value: kind,
+    label: MATERIAL_KIND_META[kind].label,
+  })),
+];
 
 type MaterialSort = "default" | "name" | "quantity";
 
@@ -43,11 +62,21 @@ export function MaterialBalanceList({
   detailHrefBase?: string;
 }) {
   const list = useListParams<MaterialSort>("default");
+  const [kindTab, setKindTab] = useState<KindTab>("ALL");
+  const params = {
+    ...list.params,
+    kind: kindTab === "ALL" ? undefined : kindTab,
+  };
   const {
     data: result,
     isLoading,
     isFetching,
-  } = useRawMaterialBalances(list.params);
+  } = useRawMaterialBalances(params);
+
+  function ChangeKind(next: string) {
+    setKindTab(next as KindTab);
+    list.setPage(1);
+  }
 
   const columns: DataTableColumn<RawMaterialBalanceDTO>[] = [
     {
@@ -159,6 +188,15 @@ export function MaterialBalanceList({
 
   return (
     <div className="flex flex-col gap-3">
+      <Tabs value={kindTab} onValueChange={ChangeKind}>
+        <TabsList aria-label="Kind of material">
+          {KIND_TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <ListSearch
@@ -180,7 +218,7 @@ export function MaterialBalanceList({
           columns={exportColumns}
           rows={() =>
             FetchRawMaterialBalances({
-              ...list.params,
+              ...params,
               page: 1,
               pageSize: MAX_PAGE_SIZE,
             }).then((page) => page.data)
