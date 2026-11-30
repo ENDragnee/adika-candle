@@ -291,7 +291,7 @@ export function AppShell({ user, children }: AppShellProps) {
             data-tour={ACCOUNT_TRIGGER_TOUR_ID}
             className={cn(
               "flex items-center gap-2.5 px-4 py-3.5 text-left transition-colors hover:bg-sidebar-accent",
-              collapsed && "justify-center px-0",
+              collapsed && "justify-center gap-0 px-0",
             )}
           >
             <Avatar className="size-7 shrink-0">
@@ -299,8 +299,8 @@ export function AppShell({ user, children }: AppShellProps) {
             </Avatar>
             <div
               className={cn(
-                "flex min-w-0 flex-1 flex-col overflow-hidden transition-[width,opacity] duration-200 motion-reduce:transition-none",
-                collapsed ? "w-0 opacity-0" : "w-full opacity-100",
+                "flex min-w-0 flex-col overflow-hidden transition-[width,opacity] duration-200 motion-reduce:transition-none",
+                collapsed ? "w-0 opacity-0" : "w-full flex-1 opacity-100",
               )}
             >
               <span className="truncate text-sm font-medium text-sidebar-foreground">
