@@ -15,6 +15,8 @@ export interface MaterialHealthRow {
   quantity: string;
   threshold: string | null;
   status: StockStatus;
+  // Last stock movement (ISO), or null if it never moved.
+  updatedAt: string | null;
 }
 
 export async function LoadMaterialHealth(): Promise<MaterialHealthRow[]> {
@@ -32,6 +34,7 @@ export async function LoadMaterialHealth(): Promise<MaterialHealthRow[]> {
       quantity,
       threshold,
       status: ClassifyMaterial(quantity, threshold),
+      updatedAt: material.balance?.updatedAt.toISOString() ?? null,
     };
   });
 }

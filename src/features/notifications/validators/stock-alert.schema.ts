@@ -19,6 +19,9 @@ export const StockAlertSchema = z.object({
   // Cartons for a product; the material's unit (kg, crt, pkt) otherwise.
   quantity: z.string(),
   threshold: z.string().nullable(),
+  // When the item's stock last moved (ISO) — the alert's time in the
+  // bell. Null if it never moved.
+  at: z.string().nullable(),
 });
 
 export type StockAlertDTO = z.infer<typeof StockAlertSchema>;
