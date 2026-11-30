@@ -12,6 +12,45 @@ undo.
 
 ---
 
+## 2026-11-30 — Notification table
+
+**Decided:** the bell's read and cleared state moved from a per-browser
+Zustand store (localStorage) to a server table, `Notification`, one row
+per user per notification. This reverses "Client-only, not
+server-backed" from 2026-11-28 on the owner's request.
+
+**Why:** the client store did not hold read/clear reliably. Read state
+did not follow the user to another device or browser, and clearing
+site data reset it. Worse, the prune effect ran before the alerts had
+loaded (and whenever the fetch failed) with an empty key list, so it
+forgot every read and cleared alert on each page load: cleared alerts
+came back unread.
+
+- **Two kinds of row.** `STOCK_ALERT` rows hold only state; the alert
+  itself (quantity, time) still comes from live balances on every read.
+  `GET /api/v1/notifications` syncs them first (`SyncAlertRows`): a row
+  is added for a new alert key and deleted when the alert is no longer
+  live, writing only when something changed. Keys keep the status
+  (`material-<id>:LOW`), so a worsening alert is a new unread row and a
+  recovered item alerts again later — same rules as before.
+- **`MESSAGE` rows are the toasts**, posted by `useToastRecorder` as
+  they appear (not a `useMutation`: a failed recording must not toast,
+  or failures would loop). Keyed `toast:<id>`: a toast with its own id
+  (NotifyError) replaces its row and comes back unread; sonner's numeric
+  ids restart per page load, so those get a random key. The newest 50
+  per user are kept.
+- **Read and clear take ids** — the ones the bell is showing — so an
+  alert that arrived after it rendered is never cleared unseen. Clear
+  deletes messages and marks alerts cleared (the row must stay to keep
+  hiding them). Both update the bell optimistically and roll back on
+  failure.
+- Any signed-in user may call these routes; every query is scoped to
+  their own user id, and alerts are filtered by their permissions as
+  before. Not activity-logged (`activity: () => null`): the toast is
+  feedback on a change that is already logged.
+- Query key moved from `["stock", "alerts"]` to `qk.notifications`; the
+  sale, production, material and product invalidation groups include it.
+
 ## 2026-11-30 — Notifications latest first
 
 The bell is one list, newest first, instead of "Stock alerts" (by urgency)
@@ -218,7 +257,8 @@ negative wax balance" (2026-11-25), at the owner's request.
   `stock:read` / raw-material permissions, query key `["stock",
   "alerts"]` so every ledger mutation refreshes it) — never copied into
   a table.
-- **Client-only, not server-backed.** The notification state is a
+- **Client-only, not server-backed** (superseded 2026-11-30, see
+  "Notification table"). The notification state was a
   Zustand store persisted to localStorage, one inbox per user id
   (`adika-notifications`): the toasts this browser showed, plus which
   alert keys were read or cleared. Why: toasts are feedback on what this

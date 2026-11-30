@@ -94,13 +94,13 @@ invalidation never refetches every page of the list (today
 
 | Mutation | Invalidates |
 |---|---|
-| Record sale, void sale, restore sale | `sales.all`, `stock.all`, `materials.balances`/`ledger` (packaging), `customers.all`, `loans.all`, `analytics.all`, `activities.all` |
-| Accept stock, stock count | `stock.all`, `materials.all` (wax), `analytics.all`, `activities.all` |
-| Material delivery, material count | `materials.all`, `stock.alerts`, `analytics.all`, `activities.all` |
+| Record sale, void sale, restore sale | `sales.all`, `stock.all`, `notifications.all`, `materials.balances`/`ledger` (packaging), `customers.all`, `loans.all`, `analytics.all`, `activities.all` |
+| Accept stock, stock count | `stock.all`, `notifications.all`, `materials.all` (wax), `analytics.all`, `activities.all` |
+| Material delivery, material count | `materials.all`, `notifications.all`, `analytics.all`, `activities.all` |
 | Loan repayment / advance | `loans.all`, `customers.all`, `analytics.dashboard`, `activities.all` |
-| Product create / edit (incl. alert level, packet) | `products.all`, `materials.all` (its packet), `stock.all` (thresholds), `analytics.all` |
+| Product create / edit (incl. alert level, packet) | `products.all`, `materials.all` (its packet), `stock.all` (thresholds), `notifications.all`, `analytics.all` |
 | Set price / cost | `products.detail(id)` + its prices/costs, `products.list`, `analytics.profitability`, `analytics.dashboard` |
-| Material create / edit / deactivate (incl. alert level) | `materials.all`, `stock.alerts`, `analytics.stockHealth`, `analytics.production` |
+| Material create / edit / deactivate (incl. alert level) | `materials.all`, `notifications.all`, `analytics.stockHealth`, `analytics.production` |
 | Category CRUD | `categories.all`, `products.all` |
 | Customer create / edit | `customers.all` |
 | User / role / password / unlock | `users.all`, `roles.all`, `activities.all` |

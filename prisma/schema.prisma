@@ -41,9 +41,10 @@ model User {
   roleId String?
   role   Role?   @relation(fields: [roleId], references: [id])
 
-  sessions Session[]
-  accounts Account[]
-  logs     Log[]
+  sessions      Session[]
+  accounts      Account[]
+  logs          Log[]
+  notifications Notification[]
 
   @@map("user")
 }
@@ -594,4 +595,47 @@ model SystemSetting {
   updatedById String?
 
   @@map("system_setting")
+}
+
+// ---------------------------------------------------------------------------
+// Notification center (2026-11-30) — the TopBar bell's inbox, one row per
+// user per notification, so read and cleared state follows the user to
+// every device. See docs/DECISIONS.md, "Notification table".
+//
+// - STOCK_ALERT rows are synced from live balances on every read
+//   (SyncAlertRows): a row is added when an alert appears and deleted when
+//   it is no longer live. The row holds only the read/cleared state; the
+//   alert's quantity and time always come from the live balance.
+// - MESSAGE rows are the toasts the user was shown, recorded by the bell
+//   (useToastRecorder). Kept to MAX_MESSAGES per user.
+// ---------------------------------------------------------------------------
+
+enum NotificationKind {
+  STOCK_ALERT
+  MESSAGE
+}
+
+model Notification {
+  id     String           @id @default(cuid())
+  userId String
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind   NotificationKind
+  // Unique per user. Alerts: AlertKey ("material-<id>:LOW"), so an alert
+  // that worsens is a new, unread row. Messages: "toast:<id>", so a repeat
+  // of the same failure replaces its row instead of stacking.
+  key    String
+
+  // Messages only: success | error | warning | info, and the toast text.
+  type        String?
+  title       String?
+  description String?
+
+  readAt    DateTime?
+  clearedAt DateTime?
+  // When it was (last) raised — a repeated message moves back to the top.
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, key])
+  @@index([userId, kind, createdAt])
+  @@map("notification")
 }

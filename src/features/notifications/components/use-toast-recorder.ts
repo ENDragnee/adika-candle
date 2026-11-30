@@ -1,18 +1,20 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { type ToastT, useSonner } from "sonner";
+import { qk } from "@/lib/query-keys";
 import {
-  NOTIFICATION_TYPES,
-  type NotificationType,
-  RecordEntry,
-  useNotificationStore,
-} from "../notification-store";
+  MESSAGE_TYPES,
+  type MessageType,
+  ToastKey,
+} from "../notification-keys";
+import { RecordMessage } from "../services/notification.service";
 
-function TypeOf(toast: ToastT): NotificationType | null {
+function TypeOf(toast: ToastT): MessageType | null {
   if (toast.type === "loading") return null;
-  return NOTIFICATION_TYPES.includes(toast.type as NotificationType)
-    ? (toast.type as NotificationType)
+  return MESSAGE_TYPES.includes(toast.type as MessageType)
+    ? (toast.type as MessageType)
     : "info";
 }
 
@@ -20,19 +22,21 @@ function TextOf(value: ToastT["title"]): string | null {
   return typeof value === "string" ? value : null;
 }
 
-// Copies every toast into the user's notification center as it appears,
+// Copies every toast into the user's notification table as it appears,
 // whoever raised it (NotifyError, a hook's success toast, the session
 // toast) — no call site changes, nothing per hook. A toast is recorded
-// once per appearance: a repeat while it is still on screen updates
-// nothing; the same id raised again later moves its entry to the top as
-// unread.
-export function useToastRecorder(userId: string, enabled: boolean) {
+// once per appearance: a repeat while it is still on screen records
+// nothing; the same id raised again later moves its row to the top as
+// unread (the server upserts by key).
+//
+// Not a useMutation: a failed recording must not toast, or a failure
+// would record a failure would toast — it is dropped instead.
+export function useToastRecorder() {
   const { toasts } = useSonner();
   const onScreen = useRef(new Set<string | number>());
-  const update = useNotificationStore((state) => state.update);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!enabled) return;
     const active = new Set(toasts.map((toast) => toast.id));
     for (const id of onScreen.current) {
       if (!active.has(id)) onScreen.current.delete(id);
@@ -43,16 +47,16 @@ export function useToastRecorder(userId: string, enabled: boolean) {
       const title = TextOf(toast.title);
       if (!type || !title) continue;
       onScreen.current.add(toast.id);
-      update(userId, (inbox) =>
-        RecordEntry(inbox, {
-          id: String(toast.id),
-          type,
-          title,
-          description: TextOf(toast.description),
-          at: Date.now(),
-          read: false,
-        }),
-      );
+      RecordMessage({
+        key: ToastKey(toast.id),
+        type,
+        title,
+        description: TextOf(toast.description),
+      })
+        .then(() =>
+          queryClient.invalidateQueries({ queryKey: qk.notifications.all }),
+        )
+        .catch(() => {});
     }
-  }, [toasts, enabled, userId, update]);
+  }, [toasts, queryClient]);
 }

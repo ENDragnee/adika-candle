@@ -13,6 +13,7 @@ export const INVALIDATION_GROUPS = {
   sale: [
     qk.sales.all,
     qk.stock.all,
+    qk.notifications.all,
     qk.materials.balancesAll,
     qk.materials.ledgerAll,
     qk.customers.all,
@@ -23,6 +24,7 @@ export const INVALIDATION_GROUPS = {
   // Accept stock (uses wax) or count finished stock.
   production: [
     qk.stock.all,
+    qk.notifications.all,
     qk.materials.all,
     qk.analytics.all,
     qk.activities.all,
@@ -31,7 +33,7 @@ export const INVALIDATION_GROUPS = {
   // active).
   material: [
     qk.materials.all,
-    qk.stock.alerts,
+    qk.notifications.all,
     qk.analytics.all,
     qk.activities.all,
   ],
@@ -47,6 +49,7 @@ export const INVALIDATION_GROUPS = {
     qk.products.all,
     qk.materials.all,
     qk.stock.all,
+    qk.notifications.all,
     qk.analytics.all,
     qk.activities.all,
   ],

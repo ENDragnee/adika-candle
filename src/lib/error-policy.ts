@@ -13,7 +13,7 @@ import { isAxiosError } from "axios";
 // Non-critical — a sonner toast (and the notification center):
 //   - TOAST: a mutation fails (validation, 4xx, 5xx); a background
 //     refetch fails while data is on screen; a `critical: false` query
-//     (the bell's stock alerts, pickers) fails on first load.
+//     (the bell, pickers) fails on first load.
 //   - INLINE: a mutation the caller shows itself (`meta.silentError`),
 //     e.g. the Record Sale dialog's oversell prompt or a material
 //     shortage. The caller toasts anything else.
