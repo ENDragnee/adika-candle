@@ -55,7 +55,7 @@ export function MaterialViewSkeleton({ view }: { view: MaterialView }) {
       </div>
     );
   }
-  if (view === "packets") {
+  if (view === "packets" || view === "cartons") {
     return (
       <div className="flex flex-col gap-6">
         <Skeleton className="h-60 w-full" />

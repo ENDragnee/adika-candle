@@ -41,7 +41,7 @@ import type {
 } from "../validators/analytics.schema";
 import { MaterialFlow } from "./material-flow";
 import { MaterialOverview } from "./material-overview";
-import { MaterialPackets } from "./material-packets";
+import { MaterialPackaging } from "./material-packaging";
 import { MaterialRunway } from "./material-runway";
 import { MaterialUsage } from "./material-usage";
 import {
@@ -351,8 +351,10 @@ export function ProductionTab() {
           <MaterialFlow data={data} unit={unit} />
         ) : view === "runway" ? (
           <MaterialRunway data={data} />
+        ) : view === "cartons" ? (
+          <MaterialPackaging data={data} kind="CARTON" />
         ) : view === "packets" ? (
-          <MaterialPackets data={data} />
+          <MaterialPackaging data={data} kind="PACKET" />
         ) : (
           <WaxCheckChart data={data} />
         )}

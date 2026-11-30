@@ -6,43 +6,61 @@ import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useRecordMaterialActivity } from "../hooks/use-material-activity";
 import { useRawMaterials } from "../hooks/use-raw-materials";
-import { MATERIAL_KIND_META } from "../material-units";
+import {
+  MATERIAL_KIND_META,
+  RAW_MATERIAL_KINDS,
+  type RawMaterialKind,
+} from "../material-units";
+
+// One tab per kind, so wax, crt and pkt never share one list and a
+// "Marel crt" can't be picked by mistake for "Marel pkt".
+const KIND_TAB: Record<RawMaterialKind, { label: string; pick: string }> = {
+  GENERAL: { label: "Materials (kg)", pick: "Select a material" },
+  CARTON: { label: "crt", pick: "Select a crt" },
+  PACKET: { label: "pkt", pick: "Select a pkt" },
+};
 
 export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
   const { data: materialsResult, isLoading: materialsLoading } =
     useRawMaterials({ pageSize: MAX_PAGE_SIZE });
   const activeMaterials =
     materialsResult?.data.filter((material) => material.isActive) ?? [];
-  const general = activeMaterials.filter(
-    (material) => material.kind === "GENERAL",
+  // Only kinds that have an active material get a tab.
+  const kinds = RAW_MATERIAL_KINDS.filter((kind) =>
+    activeMaterials.some((material) => material.kind === kind),
   );
-  const packaging = activeMaterials.filter(
-    (material) => material.kind !== "GENERAL",
-  );
+
+  const [chosenKind, setChosenKind] = useState<RawMaterialKind | null>(null);
+  const kind =
+    chosenKind && kinds.includes(chosenKind) ? chosenKind : (kinds[0] ?? null);
+  const options = activeMaterials.filter((material) => material.kind === kind);
 
   const [materialId, setMaterialId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
   const recordActivity = useRecordMaterialActivity();
-  const selected = activeMaterials.find(
-    (material) => material.id === materialId,
-  );
-  const meta = MATERIAL_KIND_META[selected?.kind ?? "GENERAL"];
+  const selected = options.find((material) => material.id === materialId);
+  const meta = MATERIAL_KIND_META[kind ?? "GENERAL"];
+
+  function ChangeKind(next: string) {
+    setChosenKind(next as RawMaterialKind);
+    setMaterialId("");
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!selected) return;
 
     await recordActivity.mutateAsync({
-      materialId,
+      materialId: selected.id,
       input: {
         type: "RECEIVED",
         quantityKg: Number(quantity),
@@ -57,39 +75,37 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      {kinds.length > 1 && kind && (
+        <Tabs value={kind} onValueChange={ChangeKind}>
+          <TabsList aria-label="Kind of material">
+            {kinds.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {KIND_TAB[value].label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
       <div className="flex flex-col gap-1">
         <label htmlFor="activity-material" className="text-sm font-medium">
-          Material
+          {kind ? MATERIAL_KIND_META[kind].label : "Material"}
         </label>
         <Select
+          // Remount per tab so the trigger drops the old pick.
+          key={kind ?? "none"}
           value={materialId}
           onValueChange={setMaterialId}
-          disabled={materialsLoading}
+          disabled={materialsLoading || options.length === 0}
         >
           <SelectTrigger id="activity-material" className="w-full">
-            <SelectValue placeholder="Select a material" />
+            <SelectValue placeholder={KIND_TAB[kind ?? "GENERAL"].pick} />
           </SelectTrigger>
           <SelectContent>
-            {general.length > 0 && (
-              <SelectGroup>
-                <SelectLabel>Raw materials (kg)</SelectLabel>
-                {general.map((material) => (
-                  <SelectItem key={material.id} value={material.id}>
-                    {material.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-            {packaging.length > 0 && (
-              <SelectGroup>
-                <SelectLabel>Packaging (crt / pkt)</SelectLabel>
-                {packaging.map((material) => (
-                  <SelectItem key={material.id} value={material.id}>
-                    {material.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
+            {options.map((material) => (
+              <SelectItem key={material.id} value={material.id}>
+                {material.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -109,7 +125,7 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        {selected && selected.kind !== "GENERAL"
+        {kind && kind !== "GENERAL"
           ? `Counted in whole ${meta.unitLabel}. Sales use packaging up automatically: each whole crt sold takes 1 crt and 30 pkt, a loose pkt takes 1 pkt.`
           : "Wax used in production is taken off automatically when stock is accepted (7 kg per Normal crt, 8.5 kg per Plus crt)."}
       </p>
@@ -135,7 +151,7 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
           recordActivity.isPending ||
           materialsLoading ||
           activeMaterials.length === 0 ||
-          !materialId
+          !selected
         }
       >
         {recordActivity.isPending ? "Recording…" : "Record receipt"}

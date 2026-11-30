@@ -62,7 +62,8 @@ URL values keep the long names. Re-run `pnpm db:push` and
 
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
-runway, Packets, Wax check. Charts are hand-built (no charting library);
+runway, crt, pkt, Wax check (crt added 2026-11-30, same layout as pkt:
+`material-packaging.tsx`). Charts are hand-built (no charting library);
 pure layout math lives in
 `src/features/analytics/components/material-chart-math.ts` (tested).
 Each chart has a text summary and a "View as table" switch
