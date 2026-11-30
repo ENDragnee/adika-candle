@@ -157,9 +157,9 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
     pricePerCarton === null
       ? "—"
       : [
-          showCartons && `${FormatMoney(pricePerCarton)} / carton`,
+          showCartons && `${FormatMoney(pricePerCarton)} / crt`,
           showPackets &&
-            `${FormatMoney(pricePerCarton / PACKETS_PER_CARTON)} / packet`,
+            `${FormatMoney(pricePerCarton / PACKETS_PER_CARTON)} / pkt`,
         ]
           .filter(Boolean)
           .join(" · ");
@@ -252,8 +252,8 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
                 {!item.currentPrice
                   ? "no price set"
                   : mode === "PACKET"
-                    ? `${FormatMoney(Number(item.currentPrice) / PACKETS_PER_CARTON)} / packet`
-                    : `${FormatMoney(item.currentPrice)} / carton`}
+                    ? `${FormatMoney(Number(item.currentPrice) / PACKETS_PER_CARTON)} / pkt`
+                    : `${FormatMoney(item.currentPrice)} / crt`}
               </SelectItem>
             ))}
           </SelectContent>
@@ -277,7 +277,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
         {showCartons && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="sale-cartons" className="text-sm font-medium">
-              Cartons
+              crt
             </label>
             <Input
               id="sale-cartons"
@@ -298,7 +298,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
         {showPackets && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="sale-packets" className="text-sm font-medium">
-              Packets
+              pkt
             </label>
             <Input
               id="sale-packets"
@@ -319,7 +319,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
       </div>
       {showPackets && (
         <p className="-mt-2 text-xs text-muted-foreground">
-          {PACKETS_PER_CARTON} packets make a carton.
+          {PACKETS_PER_CARTON} pkt make a crt.
         </p>
       )}
 

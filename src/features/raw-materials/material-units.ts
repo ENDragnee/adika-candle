@@ -14,8 +14,8 @@ export const MATERIAL_KIND_META: Record<
   { label: string; unit: string; unitLabel: string; whole: boolean }
 > = {
   GENERAL: { label: "Material", unit: "kg", unitLabel: "kg", whole: false },
-  CARTON: { label: "Carton", unit: "crt", unitLabel: "cartons", whole: true },
-  PACKET: { label: "Packet", unit: "pkt", unitLabel: "packets", whole: true },
+  CARTON: { label: "crt", unit: "crt", unitLabel: "crt", whole: true },
+  PACKET: { label: "pkt", unit: "pkt", unitLabel: "pkt", whole: true },
 };
 
 // The low-stock alert level a material starts with, in its own unit

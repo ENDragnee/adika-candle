@@ -28,8 +28,8 @@ import {
 } from "./packaging-picker";
 
 const NOUN: Record<PackagingKind, string> = {
-  CARTON: "carton",
-  PACKET: "packet",
+  CARTON: "crt",
+  PACKET: "pkt",
 };
 
 function MaterialOf(product: ProductDTO, kind: PackagingKind) {
@@ -121,7 +121,7 @@ function PackagingLine({
     { enabled: Boolean(material) },
   );
   const balance = material ? result?.data[0] : undefined;
-  const label = kind === "CARTON" ? "Carton" : "Packet";
+  const label = kind === "CARTON" ? "crt" : "pkt";
 
   if (!material) {
     return (
@@ -176,8 +176,7 @@ export function ProductPackaging({
         <PackagingLine kind="CARTON" product={product} />
         <PackagingLine kind="PACKET" product={product} />
         <p className="text-xs text-muted-foreground">
-          Each whole carton sold uses 1 crt and 30 pkt; a loose packet uses 1
-          pkt.
+          Each whole crt sold uses 1 crt and 30 pkt; a loose pkt uses 1 pkt.
         </p>
         {canManage && (
           <div className="flex flex-wrap gap-2">

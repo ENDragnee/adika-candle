@@ -13,7 +13,7 @@ import type { CostDTO } from "../validators/cost.schema";
 const columns: DataTableColumn<CostDTO>[] = [
   {
     key: "amount",
-    header: "Per carton",
+    header: "Per crt",
     cell: (cost) => FormatMoney(cost.amountPerCarton),
   },
   {

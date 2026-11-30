@@ -287,9 +287,9 @@ function MaterialRow({ material }: { material: RawMaterialDTO }) {
                   &ldquo;{material.name}&rdquo; will no longer be available when
                   recording deliveries.
                   {material.kind === "PACKET" &&
-                    " A packet can only be deactivated once no active product is sold in it."}
+                    " A pkt can only be deactivated once no active product is sold in it."}
                   {material.kind === "CARTON" &&
-                    " A carton can only be deactivated once no active product ships in it."}
+                    " A crt can only be deactivated once no active product ships in it."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -319,7 +319,7 @@ export function MaterialManager() {
   usePageHeader({
     title: "Raw materials",
     description:
-      "Production inputs (wax, kir) in kg, and packaging: the shared carton (crt) and each product's packet (pkt). Packets are made with their product — add or change one from the product's page. Each material has a low-stock alert level in its own unit. Deactivating a material hides it from new deliveries without deleting its history.",
+      "Production inputs (wax, kir) in kg, and packaging: the shared crt and each product's pkt. A pkt is made with its product — add or change one from the product's page. Each material has a low-stock alert level in its own unit. Deactivating a material hides it from new deliveries without deleting its history.",
   });
   const pager = usePagination();
   const [isCreateOpen, setIsCreateOpen] = useState(false);

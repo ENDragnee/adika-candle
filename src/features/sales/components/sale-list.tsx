@@ -286,14 +286,14 @@ const exportColumns: ExportColumn<SaleDTO>[] = [
   { header: "Product", value: (sale) => sale.productName },
   { header: "SKU", value: (sale) => sale.productSku },
   { header: "Customer", value: (sale) => sale.customerName ?? "Walk-in" },
-  { header: "Cartons", value: (sale) => sale.cartons },
+  { header: "crt", value: (sale) => sale.cartons },
   {
-    header: "Packets",
+    header: "pkt",
     value: (sale) =>
       sale.inputUnitName === "PACKET" ? sale.inputQuantity : "",
   },
-  { header: "Price / carton", value: (sale) => sale.pricePerCarton },
-  { header: "Price / packet", value: (sale) => sale.pricePerPacket },
+  { header: "Price / crt", value: (sale) => sale.pricePerCarton },
+  { header: "Price / pkt", value: (sale) => sale.pricePerPacket },
   { header: "Total", value: (sale) => sale.totalAmount },
   {
     header: "Payment",
@@ -539,7 +539,7 @@ export function SaleList({
             value={Pluralize(summary.saleCount, "sale")}
           />
           <SummaryStat
-            label={mode === "PACKET" ? "Packets" : "Cartons"}
+            label={mode === "PACKET" ? "pkt" : "crt"}
             value={
               mode === "CARTON"
                 ? FormatPacking(summary.totalCartons)

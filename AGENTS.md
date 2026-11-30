@@ -46,7 +46,10 @@ Until 2026-11-30 one carton was shared by all products; the seed gives
 each product its own (0 on hand) and deactivates the shared "crt". Sales
 use packaging up (`PackagingForSale`: 1 crt + 30 pkt per whole carton, 1
 pkt per loose packet) as `SALE_USE` ledger entries; void/restore reverse
-them. Abbreviations are `crt` and `pkt`. Re-run `pnpm db:push` and
+them. Abbreviations are `crt` and `pkt`. User-facing text (labels,
+headers, messages, help, tutorial) says only `crt` / `pkt`, never
+"carton" / "packet" (2026-11-30); code identifiers, enums, DOM ids and
+URL values keep the long names. Re-run `pnpm db:push` and
 `pnpm db:seed` (backfills cartons and packets).
 
 **Material views (2026-11-28):** Analytics → Production has a view

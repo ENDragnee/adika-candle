@@ -73,8 +73,8 @@ export function LegendContent() {
             closing figure and every movement in the period.
           </DefinitionRow>
           <DefinitionRow term="Received">
-            Cartons accepted from production (finished goods) or materials
-            received during the period.
+            crt accepted from production (finished goods) or materials received
+            during the period.
           </DefinitionRow>
           <DefinitionRow term="Used / Sold">
             Raw materials used in production, or finished goods sold (net of any
@@ -115,7 +115,7 @@ export function LegendContent() {
             Every sale is for a named customer (a standing account such as
             Merkato, Gondor, Moges, Mekele). Search for them by name in the
             Record Sale dialog; someone new can be added right there. Sales are
-            always entered in cartons.
+            always entered in crt.
           </p>
           <p>
             If a sale would take a product's recorded stock below zero, the app
@@ -229,30 +229,30 @@ export function LegendContent() {
 
       <section id="packing" className="flex flex-col gap-3">
         <h2 className="text-base font-semibold text-foreground">
-          5. Cartons, packets and pieces
+          5. crt, pkt and pieces
         </h2>
         <div className="flex flex-col gap-2 text-sm text-muted-foreground">
           <p>
             Stock is accepted and sold in{" "}
-            <strong className="text-foreground">cartons</strong> only. One
-            carton holds 30 packets; one packet holds 8 pieces (240 pieces per
-            carton). Remaining stock is shown split into all three, e.g.{" "}
+            <strong className="text-foreground">crt</strong> only. One crt holds
+            30 pkt; one pkt holds 8 pieces (240 pieces per crt). Remaining stock
+            is shown split into all three, e.g.{" "}
             <code>12 crt · 15 pkt · 3 pcs</code>, and reports can switch between
-            cartons, packets and pieces.
+            crt, pkt and pieces.
           </p>
           <p>
             Each product is either{" "}
             <strong className="text-foreground">Normal</strong> (7 kg of wax per
-            carton) or <strong className="text-foreground">Plus</strong> (8.5 kg
-            per carton). Accepting stock takes that much wax off the wax balance
-            automatically — 200 Normal cartons use 1,400 kg — so nobody records
-            wax use by hand. The wick (kir) is negligible.
+            crt) or <strong className="text-foreground">Plus</strong> (8.5 kg
+            per crt). Accepting stock takes that much wax off the wax balance
+            automatically — 200 Normal crt use 1,400 kg — so nobody records wax
+            use by hand. The wick (kir) is negligible.
           </p>
           <p>
             A wax count that finds less wax than recorded shows up in Analytics
             → Production as{" "}
             <strong className="text-foreground">under-production</strong>: wax
-            was used but the cartons it should have made weren't recorded.
+            was used but the crt it should have made weren't recorded.
           </p>
         </div>
       </section>
@@ -265,10 +265,10 @@ export function LegendContent() {
           Every screen that shows stock (Dashboard, Stock, Products, Analytics →
           Stock health) uses the same statuses, based on what is on hand
           compared with its own low-stock alert level (a product's is set on its
-          Details tab, in cartons; a material's under Settings → Raw materials,
-          in kg, crt or pkt). Every product starts at 2 crt, wax and kir at 10
-          kg, the carton at 20 crt and each packet at 60 pkt. Low items also
-          show under the bell in the top bar:
+          Details tab, in crt; a material's under Settings → Raw materials, in
+          kg, crt or pkt). Every product starts at 2 crt, wax and kir at 10 kg,
+          the crt at 20 crt and each pkt at 60 pkt. Low items also show under
+          the bell in the top bar:
         </p>
         <div className="flex flex-col gap-2">
           {STOCK_STATUSES.map((status) => {
@@ -341,7 +341,7 @@ export function LegendContent() {
             <CardContent>
               <ul className="list-disc space-y-1 pl-4 text-sm text-muted-foreground">
                 <li>
-                  Accept stock and record sales in cartons (cash or on account).
+                  Accept stock and record sales in crt (cash or on account).
                   Sees prices, but no money totals or reports.
                 </li>
                 <li>Record raw material deliveries. Wax use is automatic.</li>

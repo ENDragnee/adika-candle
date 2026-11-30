@@ -17,16 +17,16 @@ export const SALE_UNIT_MODE_META: Record<
   { label: string; description: string }
 > = {
   CARTON: {
-    label: "Cartons only",
-    description: "Sales are entered in whole or part cartons.",
+    label: "crt only",
+    description: "Sales are entered in whole or part crt.",
   },
   PACKET: {
-    label: "Packets only",
-    description: "Sales are entered in packets (30 to a carton).",
+    label: "pkt only",
+    description: "Sales are entered in pkt (30 to a crt).",
   },
   BOTH: {
-    label: "Cartons and packets",
-    description: "One sale can mix cartons and loose packets.",
+    label: "crt and pkt",
+    description: "One sale can mix crt and loose pkt.",
   },
 };
 

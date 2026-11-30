@@ -132,7 +132,7 @@ function BuildColumns(
     },
     {
       key: "current",
-      header: "Today's price / cost per carton",
+      header: "Today's price / cost per crt",
       cell: (row) => (
         <span className="text-muted-foreground tabular-nums">
           {FormatMoney(row.currentPricePerCarton)} /{" "}
@@ -149,18 +149,18 @@ const exportColumns: ExportColumn<ProductMarginRowDTO>[] = [
   { header: "Product", value: (row) => row.productName },
   { header: "SKU", value: (row) => row.productSku },
   { header: "Revenue", value: (row) => row.revenue },
-  { header: "Cartons sold", value: (row) => row.unitsSoldCartons },
+  { header: "crt sold", value: (row) => row.unitsSoldCartons },
   { header: "Profit", value: (row) => row.totalProfit ?? "" },
   {
     header: "Actual margin %",
     value: (row) => row.realizedMarginPercent ?? "",
   },
   {
-    header: "Current price / carton",
+    header: "Current price / crt",
     value: (row) => row.currentPricePerCarton ?? "",
   },
   {
-    header: "Current cost / carton",
+    header: "Current cost / crt",
     value: (row) => row.currentCostPerCarton ?? "",
   },
   {

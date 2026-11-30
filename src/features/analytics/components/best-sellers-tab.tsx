@@ -122,7 +122,7 @@ function BuildExportColumns(
 const quantityExportColumns = BuildExportColumns(
   "unitsSoldCartons",
   "priorUnitsSoldCartons",
-  "Cartons sold",
+  "crt sold",
 );
 const revenueExportColumns = BuildExportColumns(
   "revenue",

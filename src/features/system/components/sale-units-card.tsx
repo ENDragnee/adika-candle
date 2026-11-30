@@ -34,7 +34,7 @@ export function SaleUnitsCard({
     <SettingCard
       icon={PackageIcon}
       title="Sale units"
-      description="Which units staff enter sales in. Earlier sales keep showing the unit they were sold in. Producing stock stays in cartons."
+      description="Which units staff enter sales in. Earlier sales keep showing the unit they were sold in. Producing stock stays in crt."
       status={
         <ToneBadge tone="info">
           {SALE_UNIT_MODE_META[settings.saleUnitMode].label}

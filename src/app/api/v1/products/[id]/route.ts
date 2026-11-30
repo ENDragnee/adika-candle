@@ -95,7 +95,7 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
       return NextResponse.json(
         {
           error:
-            "This product already has stock history, so its carton size can't change",
+            "This product already has stock history, so its crt size can't change",
           code: "CARTON_SIZE_LOCKED",
         },
         { status: 409 },

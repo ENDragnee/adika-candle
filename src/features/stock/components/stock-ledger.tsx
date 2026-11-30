@@ -79,9 +79,9 @@ const exportColumns: ExportColumn<StockLedgerEntryDTO>[] = [
     header: "What happened",
     value: (entry) => STOCK_ENTRY_META[entry.type].label,
   },
-  { header: "Change (cartons)", value: (entry) => entry.quantityCartons },
+  { header: "Change (crt)", value: (entry) => entry.quantityCartons },
   {
-    header: "Balance after (cartons)",
+    header: "Balance after (crt)",
     value: (entry) => entry.balanceAfterCartons,
   },
   { header: "Note", value: (entry) => entry.note ?? "" },

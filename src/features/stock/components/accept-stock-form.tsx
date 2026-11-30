@@ -87,7 +87,7 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="accept-stock-cartons" className="text-sm font-medium">
-          Cartons
+          crt
         </label>
         <Input
           id="accept-stock-cartons"

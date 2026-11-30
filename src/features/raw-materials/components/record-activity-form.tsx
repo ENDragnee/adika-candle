@@ -110,8 +110,8 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
       </div>
       <p className="text-xs text-muted-foreground">
         {selected && selected.kind !== "GENERAL"
-          ? `Counted in whole ${meta.unitLabel}. Sales use packaging up automatically: each whole carton sold takes 1 crt and 30 pkt, a loose packet takes 1 pkt.`
-          : "Wax used in production is taken off automatically when stock is accepted (7 kg per Normal carton, 8.5 kg per Plus carton)."}
+          ? `Counted in whole ${meta.unitLabel}. Sales use packaging up automatically: each whole crt sold takes 1 crt and 30 pkt, a loose pkt takes 1 pkt.`
+          : "Wax used in production is taken off automatically when stock is accepted (7 kg per Normal crt, 8.5 kg per Plus crt)."}
       </p>
       <div className="flex flex-col gap-1">
         <label htmlFor="activity-note" className="text-sm font-medium">

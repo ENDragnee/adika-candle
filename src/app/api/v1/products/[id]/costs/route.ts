@@ -61,7 +61,7 @@ export const POST = CreateApiRoute<SetNewCostInput, Params>({
     return {
       type: "pricing",
       action: "cost.set",
-      message: `Set the cost of ${name} to ETB ${body.amountPerCarton} per carton`,
+      message: `Set the cost of ${name} to ETB ${body.amountPerCarton} per crt`,
       entityType: "product",
       entityId: params?.id,
       entityLabel: name,

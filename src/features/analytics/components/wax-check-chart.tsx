@@ -11,7 +11,7 @@ export function WaxCheckChart({ data }: { data: ProductionReportDTO }) {
   return (
     <Section
       title="Wax used vs. what production needed"
-      description="Kilograms per period, ending with the selected one. Where the used line sits above, wax went into something other than recorded cartons."
+      description="Kilograms per period, ending with the selected one. Where the used line sits above, wax went into something other than recorded crt."
     >
       <TrendLineChart
         points={data.trend.map((point) => ({
@@ -30,7 +30,7 @@ export function WaxCheckChart({ data }: { data: ProductionReportDTO }) {
           },
           {
             key: "expected",
-            label: "Needed for cartons produced",
+            label: "Needed for crt produced",
             color: "var(--color-chart-series-2)",
           },
         ]}

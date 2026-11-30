@@ -111,7 +111,7 @@ export function StockBalanceList({
       value: (balance) => STOCK_STATUS_META[StatusOf(balance)].label,
     },
     {
-      header: "Remaining (cartons)",
+      header: "Remaining (crt)",
       value: (balance) => balance.quantityCartons,
     },
     {
@@ -119,7 +119,7 @@ export function StockBalanceList({
       value: (balance) => FormatPackingBreakdown(balance.quantityCartons),
     },
     {
-      header: "Alert level (cartons)",
+      header: "Alert level (crt)",
       value: (balance) => balance.thresholdCartons ?? "",
     },
     { header: "Last movement", value: (balance) => balance.updatedAt ?? "" },

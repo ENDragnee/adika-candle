@@ -48,8 +48,8 @@ type CountProps =
     };
 
 const PACKING_FIELDS = [
-  { key: "cartons", label: "Cartons" },
-  { key: "packets", label: "Packets" },
+  { key: "cartons", label: "crt" },
+  { key: "packets", label: "pkt" },
   { key: "pieces", label: "Pieces" },
 ] as const;
 

@@ -58,14 +58,14 @@ const COPY: Record<
   }
 > = {
   CARTON: {
-    noun: "carton",
-    title: "Carton",
+    noun: "crt",
+    title: "crt",
     unit: "crt",
     example: "Marel crt",
   },
   PACKET: {
-    noun: "packet",
-    title: "Packet",
+    noun: "pkt",
+    title: "pkt",
     unit: "pkt",
     example: "Marel pkt",
   },
@@ -181,7 +181,7 @@ export function PackagingPicker({
           </Select>
           {!isLoading && materials.length === 0 && (
             <p className="text-xs text-muted-foreground">
-              No other {copy.noun}s yet — make a new one instead.
+              No other {copy.noun} yet — make a new one instead.
             </p>
           )}
         </div>

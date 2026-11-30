@@ -18,6 +18,6 @@ export function SaleUnitPriceLabel(
   sale: Pick<SaleDTO, "inputUnitName" | "pricePerCarton" | "pricePerPacket">,
 ): string {
   return sale.inputUnitName === "PACKET"
-    ? `${FormatMoney(sale.pricePerPacket)} / packet`
-    : `${FormatMoney(sale.pricePerCarton)} / carton`;
+    ? `${FormatMoney(sale.pricePerPacket)} / pkt`
+    : `${FormatMoney(sale.pricePerCarton)} / crt`;
 }

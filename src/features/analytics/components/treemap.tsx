@@ -45,7 +45,7 @@ export function Treemap({
     <div ref={ref} className="relative w-full" style={{ height }}>
       {tiles.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-muted/40 text-sm text-muted-foreground">
-          No packets used in this period.
+          No pkt used in this period.
         </div>
       )}
       {tiles.map((tile) => {

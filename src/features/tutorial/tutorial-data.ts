@@ -114,7 +114,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       steps: [
         "Inventory clerk opens Merkato's profile and records a payment of ETB 5,000.00.",
         "The system applies a -5,000.00 ETB delta. Merkato's balance changes from +ETB 1,200.00 to -ETB 3,800.00 ('Credit with you').",
-        "Two days later, Merkato orders 30 cartons of candles totaling ETB 4,500.00 on account.",
+        "Two days later, Merkato orders 30 crt of candles totaling ETB 4,500.00 on account.",
         "The system draws the full ETB 3,800.00 credit (ADVANCE_REDEEMED) and posts only the remaining ETB 700.00 as new debt (SALE_ON_CREDIT).",
       ],
       result:
@@ -154,16 +154,16 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     badge: "Core Workflow",
     requiredPermissions: ["sale:read", "sale:create", "sale:void"],
     summary:
-      "Record cash or on-account candle sales in cartons, packets or both, to a named customer, with live price snapshots, oversell confirmations, and append-only voids.",
+      "Record cash or on-account candle sales in crt, pkt or both, to a named customer, with live price snapshots, oversell confirmations, and append-only voids.",
     overview:
-      "All sales are recorded through a single unified flow, in the units the Admin allows (cartons, packets, or both) and always to a named customer (search by name, or add a new customer on the spot). Each sale snapshots the active price and cost at the exact moment of sale. Sales are single-product transactions that update finished goods stock atomically. When stock is low, the system prompts for explicit oversell confirmation. Mistakes are never deleted; sales are voided, reversing both stock and loan balances through audit entries.",
+      "All sales are recorded through a single unified flow, in the units the Admin allows (crt, pkt, or both) and always to a named customer (search by name, or add a new customer on the spot). Each sale snapshots the active price and cost at the exact moment of sale. Sales are single-product transactions that update finished goods stock atomically. When stock is low, the system prompts for explicit oversell confirmation. Mistakes are never deleted; sales are voided, reversing both stock and loan balances through audit entries.",
     keyRules: [
-      "Sale units: the Admin chooses in System whether sales are entered in cartons, packets, or both (1 carton = 30 packets = 240 pieces). Packets cost the carton price ÷ 30.",
+      "Sale units: the Admin chooses in System whether sales are entered in crt, pkt, or both (1 crt = 30 pkt = 240 pieces). pkt cost the crt price ÷ 30.",
       "Named customers: every sale has a customer. New buyers are added from the customer search in the Record Sale dialog.",
       "Payment Types: CASH (paid now) or LOAN ('On account' - added to what the customer owes, after any credit they have).",
       "Immutable Snapshots: the price (and, for margin reports, the cost) is snapshotted on the sale record, never recalculated retrospectively. Only roles with 'View costs' see a sale's cost and profit.",
       "Oversell Guard: Selling more than the remaining stock triggers a 409 INSUFFICIENT_STOCK warning requiring explicit operator confirmation.",
-      "Packaging Block: a sale that needs more cartons (crt) or packets (pkt) than are on hand is refused (409 INSUFFICIENT_PACKAGING). The dialog names the short material and by how much; record the delivery under Materials first. Unlike the oversell guard, it can't be confirmed past.",
+      "Packaging Block: a sale that needs more crt or pkt than are on hand is refused (409 INSUFFICIENT_PACKAGING). The dialog names the short material and by how much; record the delivery under Materials first. Unlike the oversell guard, it can't be confirmed past.",
       "Void, Never Delete: Voiding a sale writes SALE_VOID stock and loan ledger entries, keeping the audit trail intact.",
       "Closed Period Lock: Sales created on or before a closed financial lock date cannot be voided or restored.",
     ],
@@ -176,15 +176,15 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       },
       {
         step: 2,
-        title: "Choose product, cartons and payment",
+        title: "Choose product, crt and payment",
         instruction:
-          "Select the candle product (its price per carton is shown), enter the cartons and/or packets, and choose Cash or On account.",
+          "Select the candle product (its price per crt is shown), enter the crt and/or pkt, and choose Cash or On account.",
       },
       {
         step: 3,
         title: "Review and submit",
         instruction:
-          "Check the price per carton, credit redeemed and total. If the sale is more than what remains, confirm the oversell prompt.",
+          "Check the price per crt, credit redeemed and total. If the sale is more than what remains, confirm the oversell prompt.",
       },
       {
         step: 4,
@@ -194,14 +194,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       },
     ],
     practicalExample: {
-      title: "Recording a 50-carton sale with oversell confirmation",
+      title: "Recording a 50-crt sale with oversell confirmation",
       scenario:
-        "Customer Gondor buys 50 cartons of Spiral Candles. Only 40 cartons remain on record.",
+        "Customer Gondor buys 50 crt of Spiral Candles. Only 40 crt remain on record.",
       steps: [
-        "Clerk searches 'Gon', picks Gondor and enters 50 cartons on account.",
-        "System alerts that 50 cartons is more than the 40 remaining.",
+        "Clerk searches 'Gon', picks Gondor and enters 50 crt on account.",
+        "System alerts that 50 crt is more than the 40 remaining.",
         "Clerk confirms physical candles are loaded on Gondor's truck and confirms oversell.",
-        "Sale completes, stock drops to -10 cartons (flagged as 'Negative' stock until a count or new production corrects it).",
+        "Sale completes, stock drops to -10 crt (flagged as 'Negative' stock until a count or new production corrects it).",
       ],
       result:
         "Sale reference code generated, stock balance updated atomically, and Gondor's account updated.",
@@ -214,23 +214,23 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     badge: "Inventory",
     requiredPermissions: ["stock:read", "stock:accept", "stock:adjust"],
     summary:
-      "Accept finished candles from production in cartons, see what remains in cartons, packets and pieces, and record verified stock counts.",
+      "Accept finished candles from production in crt, see what remains in crt, pkt and pieces, and record verified stock counts.",
     overview:
-      "Finished goods inventory uses a cached balance (StockBalance) paired with an append-only ledger (StockLedgerEntry). When factory workers finish candle batches, the inventory manager accepts them in cartons. Each product is Normal (7 kg of wax per carton) or Plus (8.5 kg per carton); accepting stock takes that much wax off the wax balance automatically. Physical stock counts (in cartons, packets and pieces) write signed ADJUSTMENT entries rather than overriding tables, ensuring full traceability.",
+      "Finished goods inventory uses a cached balance (StockBalance) paired with an append-only ledger (StockLedgerEntry). When factory workers finish candle batches, the inventory manager accepts them in crt. Each product is Normal (7 kg of wax per crt) or Plus (8.5 kg per crt); accepting stock takes that much wax off the wax balance automatically. Physical stock counts (in crt, pkt and pieces) write signed ADJUSTMENT entries rather than overriding tables, ensuring full traceability.",
     keyRules: [
-      "Cartons in: production is accepted in cartons only.",
-      "Remaining shown three ways: e.g. '12 crt · 15 pkt · 3 pcs' (1 carton = 30 packets, 1 packet = 8 pieces).",
-      "Automatic wax use: accepting N cartons consumes N × 7 kg (Normal) or N × 8.5 kg (Plus) of wax.",
+      "crt in: production is accepted in crt only.",
+      "Remaining shown three ways: e.g. '12 crt · 15 pkt · 3 pcs' (1 crt = 30 pkt, 1 pkt = 8 pieces).",
+      "Automatic wax use: accepting N crt consumes N × 7 kg (Normal) or N × 8.5 kg (Plus) of wax.",
       "Wax Block: accepting stock is refused (409 INSUFFICIENT_WAX) when the wax balance can't cover the wax it uses. Record the wax delivery first.",
       "Statuses: IN_STOCK (> alert level), LOW_STOCK (<= alert level), OUT_OF_STOCK (= 0), NEGATIVE (< 0), and NOT_TRACKED.",
-      "Physical Audits: counts record signed differences (e.g. -2 cartons) with operator notes.",
+      "Physical Audits: counts record signed differences (e.g. -2 crt) with operator notes.",
     ],
     stepByStep: [
       {
         step: 1,
         title: "Accept production batch",
         instruction:
-          "Go to Stock (/inventory/stock). Click 'Accept stock'. Select the candle product and enter the number of cartons. The wax it used is shown and recorded for you.",
+          "Go to Stock (/inventory/stock). Click 'Accept stock'. Select the candle product and enter the number of crt. The wax it used is shown and recorded for you.",
       },
       {
         step: 2,
@@ -242,19 +242,19 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         step: 3,
         title: "Record a stock count",
         instruction:
-          "Managers open a product's stock page and click 'Record stock count', entering cartons, packets and pieces physically on hand.",
+          "Managers open a product's stock page and click 'Record stock count', entering crt, pkt and pieces physically on hand.",
       },
     ],
     practicalExample: {
       title: "Accepting morning production and adjusting damaged stock",
       scenario:
-        "Factory floor delivers 200 cartons of a Normal candle. 2 cartons were damaged in transit.",
+        "Factory floor delivers 200 crt of a Normal candle. 2 crt were damaged in transit.",
       steps: [
-        "Inventory clerk accepts 200 cartons; 1,400 kg of wax is taken off the wax balance automatically.",
-        "Manager audits the floor, spots 2 crushed cartons, and records a count of 198 cartons with note 'Crushed cartons discarded'.",
+        "Inventory clerk accepts 200 crt; 1,400 kg of wax is taken off the wax balance automatically.",
+        "Manager audits the floor, spots 2 crushed crt, and records a count of 198 crt with note 'Crushed crt discarded'.",
       ],
       result:
-        "Remaining stock shows 198 cartons. Both the receipt and the correction are permanently recorded in the ledger.",
+        "Remaining stock shows 198 crt. Both the receipt and the correction are permanently recorded in the ledger.",
     },
   },
   {
@@ -270,14 +270,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     summary:
       "Record wax and kir deliveries; wax use follows automatically from production, and a wax count reveals any under-production.",
     overview:
-      "Raw materials mirror finished goods: cached balances (RawMaterialBalance) backed by an append-only ledger (RawMaterialLedgerEntry). Only deliveries (RECEIVED) are entered by hand. Wax use is never typed in: a carton is almost all wax, so accepting stock consumes 7 kg per Normal carton and 8.5 kg per Plus carton (the kir/wick is negligible). A physical wax count then shows whether more wax was really used than the cartons produced account for — under-production.",
+      "Raw materials mirror finished goods: cached balances (RawMaterialBalance) backed by an append-only ledger (RawMaterialLedgerEntry). Only deliveries (RECEIVED) are entered by hand. Wax use is never typed in: a crt is almost all wax, so accepting stock consumes 7 kg per Normal crt and 8.5 kg per Plus crt (the kir/wick is negligible). A physical wax count then shows whether more wax was really used than the crt produced account for — under-production.",
     keyRules: [
-      "Received only: staff record deliveries; consumption is automatic from accepted cartons.",
-      "Fixed rule: 200 Normal cartons = 1,400 kg of wax; 100 Plus cartons = 850 kg.",
-      "Alert levels: every material has a low-stock alert level in its own unit (defaults: 10 kg for wax and kir, 20 crt for the carton, 60 pkt for each packet), edited under Settings → Raw materials. Low materials show on the Dashboard, in Stock Health and under the bell.",
-      "Wax counts: a count that finds less wax than recorded means wax went into something other than recorded cartons.",
-      "Under-production: Analytics → Production compares wax used against wax the produced cartons need, by day, week or month.",
-      "Packaging: cartons (crt, one shared by every product) and each product's packet (pkt) are materials too. Sales use them up automatically — 1 crt + 30 pkt per whole carton sold, 1 pkt per loose packet — and voiding a sale gives them back.",
+      "Received only: staff record deliveries; consumption is automatic from accepted crt.",
+      "Fixed rule: 200 Normal crt = 1,400 kg of wax; 100 Plus crt = 850 kg.",
+      "Alert levels: every material has a low-stock alert level in its own unit (defaults: 10 kg for wax and kir, 20 crt for the crt, 60 pkt for each pkt), edited under Settings → Raw materials. Low materials show on the Dashboard, in Stock Health and under the bell.",
+      "Wax counts: a count that finds less wax than recorded means wax went into something other than recorded crt.",
+      "Under-production: Analytics → Production compares wax used against wax the produced crt need, by day, week or month.",
+      "Packaging: crt (one shared by every product) and each product's pkt are materials too. Sales use them up automatically — 1 crt + 30 pkt per whole crt sold, 1 pkt per loose pkt — and voiding a sale gives them back.",
     ],
     stepByStep: [
       {
@@ -290,7 +290,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         step: 2,
         title: "Accept production",
         instruction:
-          "Accept finished cartons on the Stock page as usual — the wax they used is taken off the wax balance automatically.",
+          "Accept finished crt on the Stock page as usual — the wax they used is taken off the wax balance automatically.",
       },
       {
         step: 3,
@@ -300,16 +300,16 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       },
     ],
     practicalExample: {
-      title: "Spotting 10 cartons of under-production",
+      title: "Spotting 10 crt of under-production",
       scenario:
-        "1,500 kg of wax is received. Production records 200 Normal cartons, which take 1,400 kg on paper, leaving 100 kg recorded.",
+        "1,500 kg of wax is received. Production records 200 Normal crt, which take 1,400 kg on paper, leaving 100 kg recorded.",
       steps: [
         "At day end, the Manager counts the wax: only 30 kg is left.",
         "The count records a −70 kg correction.",
         "Analytics → Production shows 1,470 kg of wax used against 1,400 kg needed.",
       ],
       result:
-        "The Production tab flags under-production of about 10 cartons (70 kg ÷ 7 kg) for that day.",
+        "The Production tab flags under-production of about 10 crt (70 kg ÷ 7 kg) for that day.",
     },
   },
   {
@@ -321,13 +321,13 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     // section is too (product:read alone isn't enough).
     requiredPermissions: ["product:manage", "product:cost"],
     summary:
-      "Set time-versioned selling prices and production costs per carton to track exact profit margins across all candle products.",
+      "Set time-versioned selling prices and production costs per crt to track exact profit margins across all candle products.",
     overview:
-      "Profit tracking requires knowing both revenue and cost of goods. Adika Candle supports effective-dated Price and Cost models, both entered per carton. When you set a new price or cost, the system closes out the prior record with an effectiveTo timestamp and creates a new active record with effectiveTo: null. Sales automatically snapshot the active price and cost, allowing the Analytics Hub to calculate real gross margins without distorting historical sales.",
+      "Profit tracking requires knowing both revenue and cost of goods. Adika Candle supports effective-dated Price and Cost models, both entered per crt. When you set a new price or cost, the system closes out the prior record with an effectiveTo timestamp and creates a new active record with effectiveTo: null. Sales automatically snapshot the active price and cost, allowing the Analytics Hub to calculate real gross margins without distorting historical sales.",
     keyRules: [
       "Time-Versioned: Setting a new price or cost never alters old sales; past sales retain the snapshot active when they occurred.",
       "Nullable Cost: If a product has no cost set, sales can still occur. Margin reports simply exclude uncosted sales rather than reporting an artificial 100% margin.",
-      "Formula: Profit = (price per carton − cost per carton) × cartons. Gross Margin % = (Profit / total) × 100.",
+      "Formula: Profit = (price per crt − cost per crt) × crt. Gross Margin % = (Profit / total) × 100.",
       "Manager-Only: Setting prices needs 'Manage products'; seeing costs, margins and profit needs 'View costs' (product:cost). The Inventory Manager sees prices only — never costs or margins, in the app or the API.",
     ],
     stepByStep: [
@@ -335,13 +335,13 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         step: 1,
         title: "Set product selling price",
         instruction:
-          "Open product detail page. Under 'Price history', click 'Set new price'. Enter the new selling price per carton.",
+          "Open product detail page. Under 'Price history', click 'Set new price'. Enter the new selling price per crt.",
       },
       {
         step: 2,
         title: "Set production cost",
         instruction:
-          "Under the 'Cost history' tab, click 'Set new cost'. Input production cost per carton (materials + direct labor).",
+          "Under the 'Cost history' tab, click 'Set new cost'. Input production cost per crt (materials + direct labor).",
       },
       {
         step: 3,
@@ -353,12 +353,12 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     practicalExample: {
       title: "Raw material price increase leads to cost adjustment",
       scenario:
-        "Wax import prices rise. Cost per carton of a Normal candle rises from 490 ETB to 595 ETB. Selling price rises from 770 ETB to 910 ETB.",
+        "Wax import prices rise. Cost per crt of a Normal candle rises from 490 ETB to 595 ETB. Selling price rises from 770 ETB to 910 ETB.",
       steps: [
         "Manager opens the product's detail page.",
-        "Sets new price to 910 ETB per carton and new cost to 595 ETB per carton.",
+        "Sets new price to 910 ETB per crt and new cost to 595 ETB per crt.",
         "Prior sales remain recorded at the old price and cost.",
-        "New sales record a margin of 315 ETB per carton (34.6% margin).",
+        "New sales record a margin of 315 ETB per crt (34.6% margin).",
       ],
       result:
         "Historical profit reports remain 100% accurate; future sales reflect updated margins.",
@@ -375,9 +375,9 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     overview:
       "The Analytics Hub (/manager/analytics) replaces old paper logsheets with automated, real-time reporting. All reporting calculations run in tested, pure math functions aligned to the business timezone (Africa/Addis_Ababa). Four tabs give complete operational visibility: Production (mirroring the paper report), Profitability (costed revenue and margins), Stock Health (low stock and negative inventory), and Best Sellers (top performers).",
     keyRules: [
-      "Factory Paper Alignment: The Production tab reproduces the paper Daily Stock Report: Opening + Produced − Sold ± Count corrections = Closing, in cartons.",
-      "Units: reports default to cartons and can switch to packets or pieces (1 carton = 30 packets = 240 pieces).",
-      "Under-production: the Production tab compares wax used against what the cartons produced need, and flags a deficit.",
+      "Factory Paper Alignment: The Production tab reproduces the paper Daily Stock Report: Opening + Produced − Sold ± Count corrections = Closing, in crt.",
+      "Units: reports default to crt and can switch to pkt or pieces (1 crt = 30 pkt = 240 pieces).",
+      "Under-production: the Production tab compares wax used against what the crt produced need, and flags a deficit.",
       "Timezone Standard: All calendar day, week, and month buckets calculate in Africa/Addis_Ababa (EAT) so 01:30 AM sales fall on the proper factory day.",
       "Void Exclusion: Voided sales (voidedAt != null) are strictly excluded from all revenue, volume, and margin calculations.",
       "Date Range Filter: Quick presets (Today, Yesterday, Last 7 Days, This Month) or custom calendar ranges.",
@@ -387,7 +387,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         step: 1,
         title: "Review daily production balance",
         instruction:
-          "Open /manager/analytics and view the 'Production' tab. Check Opening, Produced, Sold and Closing cartons, and the wax under-production banner.",
+          "Open /manager/analytics and view the 'Production' tab. Check Opening, Produced, Sold and Closing crt, and the wax under-production banner.",
       },
       {
         step: 2,
@@ -408,7 +408,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         "Factory manager needs to present weekly inventory movements and sales margins to the managing director.",
       steps: [
         "Selects 'This Month' or 'Last 7 Days' on the date-range filter.",
-        "Production tab confirms 1,700 cartons produced, 1,500 sold, no wax deficit, and the closing balance matches the warehouse floor.",
+        "Production tab confirms 1,700 crt produced, 1,500 sold, no wax deficit, and the closing balance matches the warehouse floor.",
         "Profitability tab confirms gross margin averaged 32.4% over costed products.",
       ],
       result: "Data exportable or printable for factory management meetings.",

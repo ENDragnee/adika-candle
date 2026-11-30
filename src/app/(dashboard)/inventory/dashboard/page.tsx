@@ -17,7 +17,7 @@ export default async function InventoryDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader description="What's left in stock and what moved today, in cartons." />
+      <PageHeader description="What's left in stock and what moved today, in crt." />
       <InventoryDashboard />
     </div>
   );

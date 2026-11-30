@@ -90,7 +90,7 @@ export const MANAGER_TOUR_STEPS: TourStepDef[] = [
   NavStep(
     MANAGER_NAV_ITEMS,
     "/manager/products",
-    "The product catalog — carton size, pricing and cost history all live on a product's own detail page.",
+    "The product catalog — crt size, pricing and cost history all live on a product's own detail page.",
   ),
   {
     id: "create-product-trigger",

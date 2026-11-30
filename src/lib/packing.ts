@@ -26,8 +26,8 @@ export const CARTON_SIZE_META: Record<
   CartonSize,
   { label: string; description: string }
 > = {
-  NORMAL: { label: "Normal", description: "7 kg of wax per carton" },
-  PLUS: { label: "Plus", description: "8.5 kg of wax per carton" },
+  NORMAL: { label: "Normal", description: "7 kg of wax per crt" },
+  PLUS: { label: "Plus", description: "8.5 kg of wax per crt" },
 };
 
 // Every product's default low-stock alert level (owner's call,
@@ -100,8 +100,8 @@ export const PACKING_UNIT_META: Record<
   PackingUnit,
   { label: string; short: string; perCarton: number }
 > = {
-  CARTON: { label: "Cartons", short: "crt", perCarton: 1 },
-  PACKET: { label: "Packets", short: "pkt", perCarton: PACKETS_PER_CARTON },
+  CARTON: { label: "crt", short: "crt", perCarton: 1 },
+  PACKET: { label: "pkt", short: "pkt", perCarton: PACKETS_PER_CARTON },
   PIECE: { label: "Pieces", short: "pcs", perCarton: PIECES_PER_CARTON },
 };
 

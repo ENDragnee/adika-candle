@@ -18,7 +18,7 @@ export const MATERIAL_VIEWS = [
   { value: "usage", label: "Usage over time" },
   { value: "flow", label: "Material flow" },
   { value: "runway", label: "Stock runway" },
-  { value: "packets", label: "Packets" },
+  { value: "packets", label: "pkt" },
   { value: "wax", label: "Wax check" },
 ] as const;
 export type MaterialView = (typeof MATERIAL_VIEWS)[number]["value"];

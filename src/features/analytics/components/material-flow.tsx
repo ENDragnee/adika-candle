@@ -99,13 +99,13 @@ export function MaterialFlow({
     },
     {
       key: "crt",
-      label: "Cartons",
+      label: "crt",
       valueLabel: FormatMaterialQuantity(crtUsed, "CARTON"),
       color: MEASURE_COLOR.crt,
     },
     {
       key: "pkt",
-      label: "Packets",
+      label: "pkt",
       valueLabel: FormatMaterialQuantity(pktUsed, "PACKET"),
       color: MEASURE_COLOR.pkt,
     },
@@ -147,7 +147,7 @@ export function MaterialFlow({
       { key: "from", header: "From" },
       { key: "to", header: "Into" },
       { key: "amount", header: "Amount", numeric: true },
-      { key: "equivalent", header: "Carton equivalent", numeric: true },
+      { key: "equivalent", header: "crt equivalent", numeric: true },
     ],
     rows: flowLinks.map((link) => ({
       key: `${link.source}-${link.target}`,
@@ -217,7 +217,7 @@ export function MaterialFlow({
 
       <ChartPanel
         title="Where materials went"
-        description="Wax into cartons produced; cartons and packets into sales. Band widths are in carton equivalents (the wax per carton this period took, 30 pkt per crt)."
+        description="Wax into crt produced; crt and pkt into sales. Band widths are in crt equivalents (the wax per crt this period took, 30 pkt per crt)."
         summary={`${FormatMaterialQuantity(waxUsed, "GENERAL")} of wax went into ${FormatPacking(produced, unit)} produced; ${FormatMaterialQuantity(crtUsed, "CARTON")} and ${FormatMaterialQuantity(pktUsed, "PACKET")} went out with ${FormatPacking(sold, unit)} sold.`}
         table={flowTable}
       >

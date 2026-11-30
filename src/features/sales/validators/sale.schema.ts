@@ -131,7 +131,7 @@ export const CreateSaleInputSchema = z
     cartons: z.coerce.number().min(0).finite().default(0),
     packets: z.coerce
       .number()
-      .int("Packets must be a whole number")
+      .int("pkt must be a whole number")
       .min(0)
       .default(0),
     paymentType: SalePaymentTypeSchema,
