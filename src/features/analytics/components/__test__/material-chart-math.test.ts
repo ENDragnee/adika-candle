@@ -12,6 +12,7 @@ import {
   SparkPath,
   Squarify,
   StackSegments,
+  TooltipLeft,
   WaterfallSteps,
 } from "../material-chart-math";
 
@@ -228,6 +229,21 @@ describe("HeatLevel", () => {
     expect(HeatLevel(50, 100)).toBe(2);
     expect(HeatLevel(100, 100)).toBe(4);
     expect(HeatLevel(5, 0)).toBe(0);
+  });
+});
+
+describe("TooltipLeft", () => {
+  it("follows the anchor inside the box", () => {
+    expect(TooltipLeft(200, 128, 800)).toBe(200);
+  });
+
+  it("keeps the tooltip off both edges", () => {
+    expect(TooltipLeft(6, 128, 800)).toBe(64);
+    expect(TooltipLeft(796, 128, 800)).toBe(736);
+  });
+
+  it("centers in a box narrower than the tooltip", () => {
+    expect(TooltipLeft(34, 128, 42)).toBe(21);
   });
 });
 
