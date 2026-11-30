@@ -12,6 +12,16 @@ undo.
 
 ---
 
+## 2026-11-30 — Notifications latest first
+
+The bell is one list, newest first, instead of "Stock alerts" (by urgency)
+above "Recent" messages. Alerts are live, not stored, so an alert's time
+is its item's last stock movement (`StockBalance` / `RawMaterialBalance`
+`updatedAt`, sent as `at`): roughly when it reached its current state.
+An item that never moved has no time and sorts last; ties fall back to
+urgency, then the product/material order. Comparator:
+`src/features/notifications/notification-order.ts`.
+
 ## 2026-11-30 — Default product order
 
 **Decided:** every place products are listed opens in the owner's order:

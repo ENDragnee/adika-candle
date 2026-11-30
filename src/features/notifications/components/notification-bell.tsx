@@ -25,11 +25,13 @@ import { FormatRelative } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
 import { cn } from "@/lib/utils";
 import { useStockAlerts } from "../hooks/use-stock-alerts";
+import { CompareLatestFirst } from "../notification-order";
 import {
   AlertKey,
   ClearInbox,
   MarkAllRead,
   MarkEntryRead,
+  type NotificationEntry,
   type NotificationType,
   PruneAlertKeys,
   UnreadCount,
@@ -55,6 +57,14 @@ const TYPE_META: Record<
   info: { icon: InfoIcon, tone: "info" },
   success: { icon: CheckCircleIcon, tone: "good" },
 };
+
+type FeedItem =
+  | { kind: "alert"; alert: StockAlertDTO }
+  | { kind: "entry"; entry: NotificationEntry };
+
+function FeedTime(item: FeedItem): string | number | null {
+  return item.kind === "alert" ? item.alert.at : item.entry.at;
+}
 
 // Where an alert leads: the Manager-area detail page when the user has
 // that area's page, otherwise the Inventory list.
@@ -150,7 +160,13 @@ export function NotificationBell({
     update(userId, (current) => PruneAlertKeys(current, alertKeys));
   }, [hydrated, canSeeAlerts, alertKeys, update, userId]);
 
-  const isEmpty = visibleAlerts.length === 0 && inbox.entries.length === 0;
+  // One list, latest first: alerts by their last stock movement, messages
+  // by when they showed. Alerts that never moved sort last.
+  const feed: FeedItem[] = [
+    ...visibleAlerts.map((alert): FeedItem => ({ kind: "alert", alert })),
+    ...inbox.entries.map((entry): FeedItem => ({ kind: "entry", entry })),
+  ].sort((a, b) => CompareLatestFirst(FeedTime(a), FeedTime(b)));
+  const isEmpty = feed.length === 0;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -216,102 +232,91 @@ export function NotificationBell({
               </p>
             </div>
           ) : (
-            <>
-              {visibleAlerts.length > 0 && (
-                <section aria-label="Stock alerts">
-                  <p className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-                    Stock alerts
-                  </p>
-                  <ul className="flex flex-col">
-                    {visibleAlerts.map((alert) => {
-                      const meta = STOCK_STATUS_META[alert.status];
-                      const StatusIcon =
-                        alert.status === "LOW" ? WarningIcon : meta.icon;
-                      const isUnread = !read.has(AlertKey(alert));
-                      return (
-                        <li key={alert.id}>
-                          <Link
-                            href={AlertHref(alert, hrefs)}
-                            onClick={() => {
-                              update(userId, (current) =>
-                                MarkAllRead(current, [AlertKey(alert)]),
-                              );
-                              setOpen(false);
-                            }}
-                            className="flex items-start gap-2.5 px-3 py-2 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                          >
-                            <UnreadDot show={isUnread} />
-                            <StatusIcon
-                              weight="fill"
-                              className="mt-0.5 size-4 shrink-0"
-                              style={{ color: ToneColor(meta.tone) }}
-                              aria-label={meta.label}
-                            />
-                            <span className="flex min-w-0 flex-col gap-0.5">
-                              <span className="text-sm font-medium leading-snug">
-                                {alert.name}{" "}
-                                <span className="font-normal text-muted-foreground">
-                                  · {meta.label}
-                                </span>
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                {AlertDetail(alert)}
-                              </span>
+            <ul className="flex flex-col py-1">
+              {feed.map((item) => {
+                if (item.kind === "alert") {
+                  const { alert } = item;
+                  const meta = STOCK_STATUS_META[alert.status];
+                  const StatusIcon =
+                    alert.status === "LOW" ? WarningIcon : meta.icon;
+                  const isUnread = !read.has(AlertKey(alert));
+                  return (
+                    <li key={`alert-${alert.id}`}>
+                      <Link
+                        href={AlertHref(alert, hrefs)}
+                        onClick={() => {
+                          update(userId, (current) =>
+                            MarkAllRead(current, [AlertKey(alert)]),
+                          );
+                          setOpen(false);
+                        }}
+                        className="flex items-start gap-2.5 px-3 py-2 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                      >
+                        <UnreadDot show={isUnread} />
+                        <StatusIcon
+                          weight="fill"
+                          className="mt-0.5 size-4 shrink-0"
+                          style={{ color: ToneColor(meta.tone) }}
+                          aria-label={meta.label}
+                        />
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span className="text-sm font-medium leading-snug">
+                            {alert.name}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              · {meta.label}
                             </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-              {inbox.entries.length > 0 && (
-                <section aria-label="Recent messages">
-                  <p className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-                    Recent
-                  </p>
-                  <ul className="flex flex-col pb-1">
-                    {inbox.entries.map((entry) => {
-                      const meta = TYPE_META[entry.type];
-                      const TypeIcon = meta.icon;
-                      return (
-                        <li key={entry.id}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              update(userId, (current) =>
-                                MarkEntryRead(current, entry.id),
-                              )
-                            }
-                            className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                          >
-                            <UnreadDot show={!entry.read} />
-                            <TypeIcon
-                              weight="fill"
-                              className="mt-0.5 size-4 shrink-0"
-                              style={{ color: ToneColor(meta.tone) }}
-                            />
-                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <span className="text-sm font-medium leading-snug">
-                                {entry.title}
-                              </span>
-                              {entry.description && (
-                                <span className="text-xs break-words text-muted-foreground">
-                                  {entry.description}
-                                </span>
-                              )}
-                              <span className="text-xs text-muted-foreground">
-                                {FormatRelative(new Date(entry.at))}
-                              </span>
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {AlertDetail(alert)}
+                          </span>
+                          {alert.at && (
+                            <span className="text-xs text-muted-foreground">
+                              {FormatRelative(new Date(alert.at))}
                             </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-            </>
+                          )}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                }
+                const { entry } = item;
+                const meta = TYPE_META[entry.type];
+                const TypeIcon = meta.icon;
+                return (
+                  <li key={`entry-${entry.id}`}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        update(userId, (current) =>
+                          MarkEntryRead(current, entry.id),
+                        )
+                      }
+                      className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                    >
+                      <UnreadDot show={!entry.read} />
+                      <TypeIcon
+                        weight="fill"
+                        className="mt-0.5 size-4 shrink-0"
+                        style={{ color: ToneColor(meta.tone) }}
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-sm font-medium leading-snug">
+                          {entry.title}
+                        </span>
+                        {entry.description && (
+                          <span className="text-xs break-words text-muted-foreground">
+                            {entry.description}
+                          </span>
+                        )}
+                        <span className="text-xs text-muted-foreground">
+                          {FormatRelative(new Date(entry.at))}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </PopoverContent>

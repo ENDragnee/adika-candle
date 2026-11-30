@@ -16,6 +16,7 @@ function Product(
     productName: name,
     quantityCartons,
     thresholdCartons,
+    updatedAt: null,
   };
 }
 
@@ -32,6 +33,7 @@ function Material(
     quantity: String(quantity),
     threshold: threshold === null ? null : String(threshold),
     status: ClassifyMaterial(quantity, threshold),
+    updatedAt: null,
   };
 }
 
@@ -60,6 +62,28 @@ describe("BuildStockAlerts", () => {
     ]);
   });
 
+  it("lists the latest stock movement first, never-moved last", () => {
+    const alerts = BuildStockAlerts(
+      [
+        { ...Product("Marel", 0), updatedAt: "2026-11-28T08:00:00.000Z" },
+        Product("Plus", 0),
+        { ...Product("Color", 1.5), updatedAt: "2026-11-30T08:00:00.000Z" },
+      ],
+      [
+        {
+          ...Material("Wax", "GENERAL", 0, 10),
+          updatedAt: "2026-11-29T08:00:00.000Z",
+        },
+      ],
+    );
+    expect(alerts.map((alert) => alert.name)).toEqual([
+      "Color",
+      "Wax",
+      "Marel",
+      "Plus",
+    ]);
+  });
+
   it("alerts an empty item even without an alert level", () => {
     const alerts = BuildStockAlerts(
       [Product("Medium", 3, null), Product("Big", 0, null)],
@@ -79,6 +103,7 @@ describe("BuildStockAlerts", () => {
       materialKind: "CARTON",
       quantity: "5",
       threshold: "20",
+      at: null,
     });
   });
 });
