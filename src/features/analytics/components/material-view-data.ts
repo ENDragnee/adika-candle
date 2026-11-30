@@ -18,6 +18,7 @@ export const MATERIAL_VIEWS = [
   { value: "usage", label: "Usage over time" },
   { value: "flow", label: "Material flow" },
   { value: "runway", label: "Stock runway" },
+  { value: "cartons", label: "crt" },
   { value: "packets", label: "pkt" },
   { value: "wax", label: "Wax check" },
 ] as const;

@@ -8,7 +8,13 @@ import type { ProductionReportDTO } from "../validators/analytics.schema";
 import { CalendarHeatmap } from "./calendar-heatmap";
 import { ChartLegend, ChartPanel, type ChartTable } from "./chart-panel";
 import { type RunwayStatus, RunwayStatusFor } from "./material-chart-math";
-import { FormatDays, N, PacketRows, SumOf } from "./material-view-data";
+import {
+  CartonRows,
+  FormatDays,
+  N,
+  PacketRows,
+  SumOf,
+} from "./material-view-data";
 import { RUNWAY_TONE } from "./runway-bar";
 import { Treemap, type TreemapItem } from "./treemap";
 
@@ -27,12 +33,27 @@ const STATUS_LABEL: Record<RunwayStatus, string> = {
   idle: "Not used",
 };
 
-type HeatUnit = "PACKET" | "CARTON";
+type PackagingKind = "PACKET" | "CARTON";
 
-export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
-  const [heatUnit, setHeatUnit] = useState<HeatUnit>("PACKET");
-  const packets = PacketRows(data);
-  const items: TreemapItem[] = packets
+const KIND_TEXT: Record<PackagingKind, string> = {
+  PACKET: "pkt",
+  CARTON: "crt",
+};
+
+// The crt and pkt views (Analytics → Production): which crt / pkt the
+// sales used up, colored by how long each one's stock lasts, and a daily
+// heatmap. Same layout for both, picked by `kind`.
+export function MaterialPackaging({
+  data,
+  kind,
+}: {
+  data: ProductionReportDTO;
+  kind: PackagingKind;
+}) {
+  const [heatUnit, setHeatUnit] = useState<PackagingKind>(kind);
+  const text = KIND_TEXT[kind];
+  const rows = kind === "PACKET" ? PacketRows(data) : CartonRows(data);
+  const items: TreemapItem[] = rows
     .filter((row) => N(row.consumedKg) > 0)
     .map((row) => {
       const daysLeft = row.daysLeft === null ? null : N(row.daysLeft);
@@ -41,7 +62,7 @@ export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
         key: row.materialId,
         label: row.materialName,
         value: N(row.consumedKg),
-        valueLabel: FormatMaterialQuantity(row.consumedKg, "PACKET"),
+        valueLabel: FormatMaterialQuantity(row.consumedKg, kind),
         detail: daysLeft === null ? "Not used" : `${FormatDays(daysLeft)} left`,
         color:
           status === "idle"
@@ -55,16 +76,16 @@ export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
 
   const treemapTable: ChartTable = {
     columns: [
-      { key: "packet", header: "pkt" },
+      { key: "material", header: text },
       { key: "used", header: "Used", numeric: true },
       { key: "share", header: "Share", numeric: true },
       { key: "days", header: "Days left", numeric: true },
     ],
-    rows: packets.map((row) => ({
+    rows: rows.map((row) => ({
       key: row.materialId,
       cells: {
-        packet: row.materialName,
-        used: FormatMaterialQuantity(row.consumedKg, "PACKET"),
+        material: row.materialName,
+        used: FormatMaterialQuantity(row.consumedKg, kind),
         share:
           totalUsed > 0
             ? `${Math.round((N(row.consumedKg) / totalUsed) * 100)}%`
@@ -86,12 +107,12 @@ export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
   return (
     <div className="flex flex-col gap-8">
       <ChartPanel
-        title="pkt used, by pkt"
-        description="Tile size = pkt used this period; color = how long that pkt's stock lasts."
+        title={`${text} used, by ${text}`}
+        description={`Tile size = ${text} used this period; color = how long that ${text}'s stock lasts.`}
         summary={
           top
-            ? `${FormatMaterialQuantity(totalUsed, "PACKET")} used across ${items.length} pkt; ${top.label} took the most (${top.valueLabel}, ${Math.round((top.value / totalUsed) * 100)}%).`
-            : "No pkt used this period."
+            ? `${FormatMaterialQuantity(totalUsed, kind)} used across ${items.length} ${text}; ${top.label} took the most (${top.valueLabel}, ${Math.round((top.value / totalUsed) * 100)}%).`
+            : `No ${text} used this period.`
         }
         table={treemapTable}
       >
@@ -117,8 +138,11 @@ export function MaterialPackets({ data }: { data: ProductionReportDTO }) {
             value={heatUnit}
             onChange={setHeatUnit}
             options={[
-              { value: "PACKET", label: "pkt" },
-              { value: "CARTON", label: "crt" },
+              { value: kind, label: text },
+              {
+                value: kind === "PACKET" ? "CARTON" : "PACKET",
+                label: kind === "PACKET" ? "crt" : "pkt",
+              },
             ]}
           />
         }
