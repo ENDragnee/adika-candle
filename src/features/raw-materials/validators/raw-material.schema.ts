@@ -130,11 +130,11 @@ export const RawMaterialBalanceListResponseSchema = z.array(
   RawMaterialBalanceSchema,
 );
 
-export const MATERIAL_SORT_KEYS = ["name", "quantity"] as const;
+export const MATERIAL_SORT_KEYS = ["default", "name", "quantity"] as const;
 
 export const RawMaterialBalanceQuerySchema = ListQuerySchema(
   MATERIAL_SORT_KEYS,
-  "name",
+  "default",
 ).extend({
   materialId: z.string().optional(),
   kind: RawMaterialKindSchema.optional(),

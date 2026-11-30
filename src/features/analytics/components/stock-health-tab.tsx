@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { CompareProductNames } from "@/features/products/product-order";
+import { CompareMaterials } from "@/features/raw-materials/material-order";
 import {
   FormatMaterialQuantity,
   MATERIAL_KIND_META,
@@ -199,11 +200,22 @@ const materialColumns: DataTableColumn<MaterialHealthRowDTO>[] = [
   },
 ];
 
-function SortMaterials(rows: MaterialHealthRowDTO[]): MaterialHealthRowDTO[] {
-  return [...rows].sort(
-    (a, b) =>
-      (URGENCY.get(a.status) ?? 0) - (URGENCY.get(b.status) ?? 0) ||
-      a.materialName.localeCompare(b.materialName),
+// Default order follows the material order (material-order.ts); any other
+// sort puts the most urgent first.
+function SortMaterialRows(
+  rows: MaterialHealthRowDTO[],
+  sortKey: SortKey,
+): MaterialHealthRowDTO[] {
+  const Order = (a: MaterialHealthRowDTO, b: MaterialHealthRowDTO) =>
+    CompareMaterials(
+      { name: a.materialName, kind: a.kind },
+      { name: b.materialName, kind: b.kind },
+    );
+  return [...rows].sort((a, b) =>
+    sortKey === "default"
+      ? Order(a, b)
+      : (URGENCY.get(a.status) ?? 0) - (URGENCY.get(b.status) ?? 0) ||
+        Order(a, b),
   );
 }
 
@@ -361,7 +373,7 @@ export function StockHealthTab() {
         ) : (
           <DataTable
             columns={materialColumns}
-            data={SortMaterials(data.materials)}
+            data={SortMaterialRows(data.materials, sortKey)}
             getRowKey={(row) => row.materialId}
             emptyMessage="No active materials."
           />
