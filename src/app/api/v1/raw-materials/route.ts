@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SortMaterials } from "@/features/raw-materials/material-order";
 import { DEFAULT_MATERIAL_ALERT_LEVEL } from "@/features/raw-materials/material-units";
 import {
   CreateRawMaterialInputSchema,
@@ -31,18 +32,18 @@ export const GET = CreateApiRoute({
   responseSchema: PaginatedResponseSchema(RawMaterialSchema),
   handler: async (query) => {
     const where = query.kind === "ALL" ? {} : { kind: query.kind };
-    const [materials, total] = await Promise.all([
-      prisma.rawMaterial.findMany({
+    // Default material order (material-order.ts) can't be expressed in
+    // Prisma; the catalog is a few dozen rows, so sort it all and slice.
+    const materials = SortMaterials(
+      await prisma.rawMaterial.findMany({
         where,
-        orderBy: { name: "asc" },
         include: MATERIAL_USED_BY_INCLUDE,
-        ...ToSkipTake(query),
       }),
-      prisma.rawMaterial.count({ where }),
-    ]);
+    );
+    const { skip, take } = ToSkipTake(query);
     return {
-      data: materials.map(ToRawMaterialDTO),
-      pagination: BuildPaginationMeta(query, total),
+      data: materials.slice(skip, skip + take).map(ToRawMaterialDTO),
+      pagination: BuildPaginationMeta(query, materials.length),
     };
   },
 });

@@ -1,4 +1,11 @@
-import { SortByProductOrder } from "@/features/products/product-order";
+import {
+  CompareProductNames,
+  SortByProductOrder,
+} from "@/features/products/product-order";
+import {
+  PackagingProductName,
+  SortMaterials,
+} from "@/features/raw-materials/material-order";
 import type {
   Prisma,
   RawMaterialEntryType,
@@ -422,7 +429,12 @@ export function ComputeProductionReport(input: {
         }
       }
     }
-    packetsByMaterial.sort((a, b) => a.name.localeCompare(b.name));
+    packetsByMaterial.sort((a, b) =>
+      CompareProductNames(
+        PackagingProductName(a.name),
+        PackagingProductName(b.name),
+      ),
+    );
     return { cartons, packets, packetsByMaterial };
   }
 
@@ -538,13 +550,11 @@ export async function BuildProductionReport(
 
   const [materials, products, materialEntries, stockEntries] =
     await Promise.all([
-      // General materials (kg) and packaging (crt, pkt). Carton sorts
-      // before packets (enum order).
-      prisma.rawMaterial.findMany({
-        where: { isActive: true },
-        include: { balance: true },
-        orderBy: [{ kind: "asc" }, { name: "asc" }],
-      }),
+      // General materials (kg) and packaging (crt, pkt), in the material
+      // order (material-order.ts).
+      prisma.rawMaterial
+        .findMany({ where: { isActive: true }, include: { balance: true } })
+        .then(SortMaterials),
       prisma.product.findMany({
         where: { isActive: true },
         include: { stockBalance: true },
