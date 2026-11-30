@@ -40,7 +40,9 @@ New permission `customer:create` — re-run `pnpm db:seed`.
 Marel, Plus, Color, Small, Medium, Big, Ashu, then the rest by name
 (`src/features/products/product-order.ts`; `sort=default` on the
 products and stock APIs). Other sorts stay available and are plain
-sorts. See `docs/DECISIONS.md`, "Default product order".
+sorts. Cartons and packets follow the same order
+(`src/features/raw-materials/material-order.ts`). See
+`docs/DECISIONS.md`, "Default product order".
 
 **Packaging (2026-11-28):** cartons and packets are raw materials
 (`RawMaterial.kind` `CARTON` | `PACKET`, counted in `crt` / `pkt`; general

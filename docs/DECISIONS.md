@@ -43,6 +43,14 @@ pin that overrides every sort.
   health input, production report, dashboard missing-price items,
   "still sold in this crt" message, stock-alert ties among products) use
   the default order.
+- **Cartons and packets follow it.** `src/features/raw-materials/material-order.ts`:
+  general materials, then crt, then pkt; within a kind, packaging sorts by
+  its product ("Marel crt" as Marel, by name with the suffix stripped),
+  the rest by name. Used by `GET /api/v1/raw-materials`, the balances
+  list (`sort=default`, with the same switcher), material health,
+  Production, Stock health's materials table and stock-alert ties.
+  Prisma can't express it, so those routes sort the whole (small)
+  material list in memory and slice the page.
 
 ## 2026-11-30 — Every product gets its own carton
 

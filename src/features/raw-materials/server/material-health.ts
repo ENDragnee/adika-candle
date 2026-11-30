@@ -1,5 +1,6 @@
 import type { StockStatus } from "@/features/stock/stock-status";
 import { prisma } from "@/lib/prisma";
+import { SortMaterials } from "../material-order";
 import { ClassifyMaterial } from "../material-status";
 import type { RawMaterialKind } from "../material-units";
 
@@ -20,9 +21,8 @@ export async function LoadMaterialHealth(): Promise<MaterialHealthRow[]> {
   const materials = await prisma.rawMaterial.findMany({
     where: { isActive: true },
     include: { balance: true },
-    orderBy: [{ kind: "asc" }, { name: "asc" }],
   });
-  return materials.map((material) => {
+  return SortMaterials(materials).map((material) => {
     const quantity = (material.balance?.quantityKg ?? 0).toString();
     const threshold = material.lowStockThreshold?.toString() ?? null;
     return {

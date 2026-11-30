@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
+import { type SortOption, SortSelect } from "@/components/ui/sort-select";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { NeedsStockAttention } from "@/features/stock/stock-status";
@@ -23,6 +24,16 @@ import { FormatMaterialQuantity, MATERIAL_KIND_META } from "../material-units";
 import { FetchRawMaterialBalances } from "../services/raw-material.service";
 import type { RawMaterialBalanceDTO } from "../validators/raw-material.schema";
 
+type MaterialSort = "default" | "name" | "quantity";
+
+const SORT_OPTIONS: SortOption<MaterialSort>[] = [
+  { key: "default", dir: "asc", label: "Default order" },
+  { key: "name", dir: "asc", label: "Name A–Z" },
+  { key: "name", dir: "desc", label: "Name Z–A" },
+  { key: "quantity", dir: "asc", label: "Least remaining" },
+  { key: "quantity", dir: "desc", label: "Most remaining" },
+];
+
 export function MaterialBalanceList({
   detailHrefBase,
 }: {
@@ -31,7 +42,7 @@ export function MaterialBalanceList({
   // Manager's view, which records activity from this same page instead.
   detailHrefBase?: string;
 }) {
-  const list = useListParams<"name" | "quantity">("name");
+  const list = useListParams<MaterialSort>("default");
   const {
     data: result,
     isLoading,
@@ -149,11 +160,20 @@ export function MaterialBalanceList({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ListSearch
-          placeholder="Search materials…"
-          onSearch={list.setSearch}
-          className="w-full sm:w-64"
-        />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <ListSearch
+            placeholder="Search materials…"
+            onSearch={list.setSearch}
+            className="w-full sm:w-64"
+          />
+          <SortSelect
+            options={SORT_OPTIONS}
+            sortKey={list.sortKey}
+            dir={list.dir}
+            onChange={list.SetSort}
+            className="w-full sm:w-44"
+          />
+        </div>
         <ExportMenu
           filename="material-balances"
           title="Raw material balances"

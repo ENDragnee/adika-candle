@@ -1,4 +1,5 @@
 import { CompareProductNames } from "@/features/products/product-order";
+import { CompareMaterials } from "@/features/raw-materials/material-order";
 import type { MaterialHealthRow } from "@/features/raw-materials/server/material-health";
 import { LoadMaterialHealth } from "@/features/raw-materials/server/material-health";
 import {
@@ -18,6 +19,19 @@ export interface ProductStockRow {
 }
 
 const URGENCY = new Map(STOCK_STATUSES.map((status, index) => [status, index]));
+
+// Within one urgency: products in the product order, then materials in
+// the material order (docs/DECISIONS.md, "Default product order").
+function TieBreak(a: StockAlertDTO, b: StockAlertDTO): number {
+  if (a.subject !== b.subject) return a.subject === "PRODUCT" ? -1 : 1;
+  if (a.materialKind && b.materialKind) {
+    return CompareMaterials(
+      { name: a.name, kind: a.materialKind },
+      { name: b.name, kind: b.materialKind },
+    );
+  }
+  return CompareProductNames(a.name, b.name);
+}
 
 // The bell's stock alerts: every product and material whose status puts
 // it on the Dashboard's attention list (NeedsStockAttention), most urgent
@@ -63,9 +77,7 @@ export function BuildStockAlerts(
   return alerts.sort(
     (a, b) =>
       (URGENCY.get(a.status) ?? 0) - (URGENCY.get(b.status) ?? 0) ||
-      (a.subject === "PRODUCT" && b.subject === "PRODUCT"
-        ? CompareProductNames(a.name, b.name)
-        : a.name.localeCompare(b.name)),
+      TieBreak(a, b),
   );
 }
 
