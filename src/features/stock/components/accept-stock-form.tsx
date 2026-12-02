@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { NotifyError } from "@/components/feedback/notify-error";
+import { ReceivedDateField } from "@/components/inventory/received-date-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,12 +21,15 @@ import {
 import { FormatKg } from "@/lib/format";
 import { CARTON_SIZE_META, CartonsToKg } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
+import { TodayDateKey } from "@/lib/received-date";
 import { useAcceptStock } from "../hooks/use-stock";
 
 // Stock from production, in cartons. The wax it used is taken off the Wax
 // balance automatically (shown below so nobody records it twice). The API
 // refuses it (409 INSUFFICIENT_WAX) when the Wax balance can't cover
 // it; the reason shows here until the product or cartons change.
+// "Received on" is today unless the stock came in earlier and is being
+// entered late.
 export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
   const { data: activeProducts = [], isLoading: productsLoading } =
     useActiveProducts({ pageSize: MAX_PAGE_SIZE });
@@ -33,6 +37,7 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
   const [productId, setProductId] = useState("");
   const [cartons, setCartons] = useState("");
   const [note, setNote] = useState("");
+  const [receivedDate, setReceivedDate] = useState(() => TodayDateKey());
   const [shortage, setShortage] = useState<ShortageInfo | null>(null);
   const acceptStock = useAcceptStock();
 
@@ -47,6 +52,7 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
         productId,
         cartons: cartonCount,
         note: note.trim() ? note.trim() : undefined,
+        receivedDate,
       });
       onSuccess();
     } catch (error) {
@@ -110,6 +116,11 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
           </p>
         )}
       </div>
+      <ReceivedDateField
+        id="accept-stock-received"
+        value={receivedDate}
+        onChange={setReceivedDate}
+      />
       <div className="flex flex-col gap-1">
         <label htmlFor="accept-stock-note" className="text-sm font-medium">
           Note (optional)
@@ -129,6 +140,7 @@ export function AcceptStockForm({ onSuccess }: { onSuccess: () => void }) {
           productsLoading ||
           !product ||
           !(cartonCount > 0) ||
+          !receivedDate ||
           shortage !== null
         }
         className="mt-1"

@@ -20,6 +20,7 @@ export default async function ManagerStockDetailPage(
     <ProductStockDetail
       productId={productId}
       canAdjust={session.user.permissions.includes("stock:adjust")}
+      canChangeDate={session.user.permissions.includes("stock:accept")}
     />
   );
 }

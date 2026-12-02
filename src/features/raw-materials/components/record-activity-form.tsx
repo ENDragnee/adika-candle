@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { ReceivedDateField } from "@/components/inventory/received-date-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
+import { TodayDateKey } from "@/lib/received-date";
 import { useRecordMaterialActivity } from "../hooks/use-material-activity";
 import { useRawMaterials } from "../hooks/use-raw-materials";
 import {
@@ -46,6 +48,7 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
   const [materialId, setMaterialId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
+  const [receivedDate, setReceivedDate] = useState(() => TodayDateKey());
   const recordActivity = useRecordMaterialActivity();
   const selected = options.find((material) => material.id === materialId);
   const meta = MATERIAL_KIND_META[kind ?? "GENERAL"];
@@ -65,11 +68,13 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
         type: "RECEIVED",
         quantityKg: Number(quantity),
         note: note.trim() ? note.trim() : undefined,
+        receivedDate,
       },
     });
 
     setQuantity("");
     setNote("");
+    setReceivedDate(TodayDateKey());
     onSuccess();
   }
 
@@ -129,6 +134,11 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
           ? `Counted in whole ${meta.unitLabel}. Sales use packaging up automatically: each whole crt sold takes 1 crt and 30 pkt, a loose pkt takes 1 pkt.`
           : "Wax used in production is taken off automatically when stock is accepted (7 kg per Normal crt, 8.5 kg per Plus crt)."}
       </p>
+      <ReceivedDateField
+        id="activity-received"
+        value={receivedDate}
+        onChange={setReceivedDate}
+      />
       <div className="flex flex-col gap-1">
         <label htmlFor="activity-note" className="text-sm font-medium">
           Note (optional)
@@ -151,7 +161,8 @@ export function RecordActivityForm({ onSuccess }: { onSuccess: () => void }) {
           recordActivity.isPending ||
           materialsLoading ||
           activeMaterials.length === 0 ||
-          !selected
+          !selected ||
+          !receivedDate
         }
       >
         {recordActivity.isPending ? "Recording…" : "Record receipt"}

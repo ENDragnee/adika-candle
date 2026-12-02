@@ -1,9 +1,11 @@
 import { ConsumeWaxForProduction } from "@/features/raw-materials/server/material-movements";
+import { ResolveReceivedAt } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { KgFromCartons } from "@/lib/carton-decimal";
 import { ApplyStockDelta } from "@/lib/ledger-balance";
 import { KG_PER_CARTON } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
 import { DomainError } from "@/lib/server/domain-error";
 import { WITH_CARTON_SIZE_INCLUDE } from "../validators/stock.schema";
 
@@ -65,6 +67,8 @@ export async function AcceptStock(input: {
   productId: string;
   cartons: number;
   note?: string;
+  // The day it came in (ResolveReceivedAt); now when omitted.
+  receivedAt?: Date;
   createdById: string;
 }) {
   const product = await prisma.product.findUnique({
@@ -81,6 +85,7 @@ export async function AcceptStock(input: {
 
   const cartons = new Prisma.Decimal(input.cartons);
   const quantityKg = KgFromCartons(cartons, product.cartonSize);
+  const receivedAt = input.receivedAt ?? new Date();
   return prisma.$transaction(async (tx) => {
     const balanceAfterKg = await ApplyStockDelta(
       tx,
@@ -97,6 +102,7 @@ export async function AcceptStock(input: {
         inputUnitName: "CARTON",
         inputRatioToKg: KG_PER_CARTON[product.cartonSize],
         note: input.note,
+        receivedAt,
         createdById: input.createdById,
       },
       include: WITH_CARTON_SIZE_INCLUDE,
@@ -105,7 +111,47 @@ export async function AcceptStock(input: {
       quantityKg,
       note: `Made ${cartons.toString()} crt of ${product.name}`,
       createdById: input.createdById,
+      stockEntryId: entry.id,
+      receivedAt,
     });
     return entry;
   });
+}
+
+// Corrects the day accepted stock came in (ACCEPT entries only), and
+// moves the wax it used to the same day so the wax check still lines up.
+// Only the date moves: quantities and running balances stay as recorded.
+// Returns the entry before and after, for the activity log.
+export async function ChangeStockReceivedDate(input: {
+  productId: string;
+  entryId: string;
+  receivedDate: string;
+}) {
+  const entry = await prisma.stockLedgerEntry.findUnique({
+    where: { id: input.entryId },
+  });
+  if (!entry || entry.productId !== input.productId) {
+    throw new DomainError("Entry not found", 404, "NOT_FOUND");
+  }
+  if (entry.type !== "ACCEPT") {
+    throw new DomainError(
+      "Only accepted stock's received date can be changed",
+      400,
+      "NOT_A_RECEIPT",
+    );
+  }
+  const previous = EffectiveDate(entry);
+  const receivedAt = await ResolveReceivedAt(input.receivedDate, previous);
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.rawMaterialLedgerEntry.updateMany({
+      where: { stockEntryId: entry.id },
+      data: { receivedAt },
+    });
+    return tx.stockLedgerEntry.update({
+      where: { id: entry.id },
+      data: { receivedAt },
+      include: WITH_CARTON_SIZE_INCLUDE,
+    });
+  });
+  return { previous, entry: updated };
 }

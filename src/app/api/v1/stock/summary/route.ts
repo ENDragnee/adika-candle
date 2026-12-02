@@ -24,7 +24,13 @@ export const GET = CreateApiRoute({
       }),
       prisma.stockLedgerEntry.groupBy({
         by: ["productId", "type"],
-        where: { createdAt: { gte: todayStart } },
+        // Dated by when stock came in, not when it was entered.
+        where: {
+          OR: [
+            { receivedAt: { gte: todayStart } },
+            { receivedAt: null, createdAt: { gte: todayStart } },
+          ],
+        },
         _sum: { quantityKg: true },
       }),
     ]);

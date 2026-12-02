@@ -1,7 +1,9 @@
+import { ResolveReceivedAt } from "@/features/system/server/period-lock";
 import { Prisma, type RawMaterialKind } from "@/generated/prisma/client";
 import { ApplyMaterialDelta } from "@/lib/ledger-balance";
 import { type PackagingKind, WAX_MATERIAL_NAME } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
 import { DomainError } from "@/lib/server/domain-error";
 import { DEFAULT_MATERIAL_ALERT_LEVEL } from "../material-units";
 import {
@@ -48,7 +50,14 @@ export async function FindWaxMaterial(tx: Tx | typeof prisma) {
 // shows any gap as under-production in Analytics → Production.
 export async function ConsumeWaxForProduction(
   tx: Tx,
-  input: { quantityKg: Prisma.Decimal; note: string; createdById: string },
+  input: {
+    quantityKg: Prisma.Decimal;
+    note: string;
+    createdById: string;
+    // The ACCEPT entry that made it, and its received day.
+    stockEntryId?: string;
+    receivedAt?: Date;
+  },
 ) {
   const wax = await FindWaxMaterial(tx);
   const balanceAfterKg = await ApplyMaterialDelta(
@@ -71,6 +80,8 @@ export async function ConsumeWaxForProduction(
       quantityKg: input.quantityKg,
       balanceAfterKg,
       note: input.note,
+      stockEntryId: input.stockEntryId,
+      receivedAt: input.receivedAt,
       createdById: input.createdById,
     },
   });
@@ -281,6 +292,8 @@ export async function RecordMaterialReceipt(input: {
   materialId: string;
   quantityKg: number;
   note?: string;
+  // The day it arrived (ResolveReceivedAt); now when omitted.
+  receivedAt?: Date;
   createdById: string;
 }) {
   const material = await FindActiveMaterial(input.materialId);
@@ -308,6 +321,7 @@ export async function RecordMaterialReceipt(input: {
         quantityKg: magnitude,
         balanceAfterKg,
         note: input.note,
+        receivedAt: input.receivedAt ?? new Date(),
         createdById: input.createdById,
       },
     });
@@ -357,4 +371,35 @@ export async function RecordMaterialCount(input: {
       },
     });
   });
+}
+
+// Corrects the day a delivery arrived (RECEIVED entries only). Only the
+// date moves: the quantity and the running balance stay as recorded.
+// Returns the entry before and after, for the activity log.
+export async function ChangeMaterialReceivedDate(input: {
+  materialId: string;
+  entryId: string;
+  receivedDate: string;
+}) {
+  const entry = await prisma.rawMaterialLedgerEntry.findUnique({
+    where: { id: input.entryId },
+  });
+  if (!entry || entry.materialId !== input.materialId) {
+    throw new DomainError("Entry not found", 404, "NOT_FOUND");
+  }
+  if (entry.type !== "RECEIVED") {
+    throw new DomainError(
+      "Only a delivery's received date can be changed",
+      400,
+      "NOT_A_RECEIPT",
+    );
+  }
+  const previous = EffectiveDate(entry);
+  const receivedAt = await ResolveReceivedAt(input.receivedDate, previous);
+  const updated = await prisma.rawMaterialLedgerEntry.update({
+    where: { id: entry.id },
+    data: { receivedAt },
+    include: { sale: { select: { referenceCode: true } } },
+  });
+  return { previous, entry: updated };
 }

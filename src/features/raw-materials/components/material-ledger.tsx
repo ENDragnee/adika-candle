@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceivedDateCell } from "@/components/inventory/change-received-date-dialog";
 import {
   DataTable,
   type DataTableColumn,
@@ -8,10 +9,13 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatDateTime } from "@/lib/format";
+import { FormatDate, FormatDateTime } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { usePagination } from "@/lib/use-pagination";
-import { useMaterialLedger } from "../hooks/use-material-activity";
+import {
+  useChangeMaterialReceivedDate,
+  useMaterialLedger,
+} from "../hooks/use-material-activity";
 import { MATERIAL_ENTRY_META, MaterialEntryDelta } from "../labels";
 import {
   FormatMaterialQuantity,
@@ -21,8 +25,14 @@ import {
 import { FetchMaterialLedger } from "../services/raw-material.service";
 import type { RawMaterialLedgerEntryDTO } from "../validators/raw-material.schema";
 
+type ChangeDate = {
+  run: (entryId: string, receivedDate: string) => Promise<unknown>;
+  isPending: boolean;
+};
+
 function BuildColumns(
   kind: RawMaterialKind,
+  changeDate: ChangeDate | null,
 ): DataTableColumn<RawMaterialLedgerEntryDTO>[] {
   return [
     {
@@ -38,6 +48,27 @@ function BuildColumns(
           {MATERIAL_ENTRY_META[entry.type].label}
         </ToneBadge>
       ),
+    },
+    {
+      key: "received",
+      header: "Received on",
+      cell: (entry) =>
+        entry.type === "RECEIVED" ? (
+          <ReceivedDateCell
+            entry={entry}
+            itemLabel={FormatMaterialQuantity(entry.quantityKg, kind)}
+            onChange={
+              changeDate
+                ? (receivedDate) => changeDate.run(entry.id, receivedDate)
+                : undefined
+            }
+            isPending={changeDate?.isPending}
+          />
+        ) : entry.receivedAt ? (
+          FormatDate(entry.receivedAt)
+        ) : (
+          "—"
+        ),
     },
     {
       key: "change",
@@ -85,6 +116,13 @@ function BuildExportColumns(
       value: (entry) => MATERIAL_ENTRY_META[entry.type].label,
     },
     {
+      header: "Received on",
+      value: (entry) =>
+        entry.type === "RECEIVED" || entry.receivedAt
+          ? FormatDate(entry.receivedAt ?? entry.createdAt)
+          : "",
+    },
+    {
       header: `Change (${unit})`,
       value: (entry) =>
         String(MaterialEntryDelta(entry.type, entry.quantityKg)),
@@ -98,19 +136,38 @@ function BuildExportColumns(
   ];
 }
 
+// `canChangeDate` (raw-material:record or :manage): delivery rows get a
+// button to correct the day they arrived. Wax used by accepted stock shows
+// that stock's received day and moves with it.
 export function MaterialLedger({
   materialId,
   kind,
+  canChangeDate,
 }: {
   materialId: string;
   kind: RawMaterialKind;
+  canChangeDate: boolean;
 }) {
   const pager = usePagination();
   const { data: result, isLoading } = useMaterialLedger(
     materialId,
     pager.params,
   );
-  const columns = BuildColumns(kind);
+  const changeReceivedDate = useChangeMaterialReceivedDate();
+  const columns = BuildColumns(
+    kind,
+    canChangeDate
+      ? {
+          run: (entryId, receivedDate) =>
+            changeReceivedDate.mutateAsync({
+              materialId,
+              entryId,
+              receivedDate,
+            }),
+          isPending: changeReceivedDate.isPending,
+        }
+      : null,
+  );
 
   if (isLoading) {
     return <TableSkeleton columns={columns.length} />;

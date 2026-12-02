@@ -18,6 +18,7 @@ import {
   WAX_MATERIAL_NAME,
 } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
 import { InPeriod, Sum, ZERO } from "./decimal";
 import {
   BuildDayBuckets,
@@ -559,12 +560,16 @@ export async function BuildProductionReport(
         where: { isActive: true },
         include: { stockBalance: true },
       }),
-      prisma.rawMaterialLedgerEntry.findMany({
-        where: { createdAt: { gte: since } },
-      }),
-      prisma.stockLedgerEntry.findMany({
-        where: { createdAt: { gte: since } },
-      }),
+      // A received date is never after createdAt, so this still loads
+      // every entry dated from `since` on; each is then filed under its
+      // received day (EffectiveDate) — stock entered after a day off
+      // counts on the day it came in.
+      prisma.rawMaterialLedgerEntry
+        .findMany({ where: { createdAt: { gte: since } } })
+        .then(DatedByReceipt),
+      prisma.stockLedgerEntry
+        .findMany({ where: { createdAt: { gte: since } } })
+        .then(DatedByReceipt),
     ]);
 
   return ComputeProductionReport({
@@ -594,4 +599,13 @@ export async function BuildProductionReport(
     materialEntries,
     stockEntries,
   });
+}
+
+function DatedByReceipt<T extends { receivedAt: Date | null; createdAt: Date }>(
+  entries: T[],
+): T[] {
+  return entries.map((entry) => ({
+    ...entry,
+    createdAt: EffectiveDate(entry),
+  }));
 }

@@ -6,6 +6,7 @@ import type {
 } from "@/generated/prisma/client";
 import { CartonsString } from "@/lib/carton-decimal";
 import { ListQuerySchema } from "@/lib/list-query";
+import { ReceivedDateSchema } from "@/lib/received-date";
 
 export const StockBalanceSchema = z.object({
   productId: z.string(),
@@ -77,6 +78,9 @@ export const StockLedgerEntrySchema = z.object({
   createdById: z.string(),
   createdByName: z.string().nullable(),
   createdAt: z.iso.datetime(),
+  // ACCEPT only: the day the stock came in (null on older entries and
+  // other types, which happened at createdAt).
+  receivedAt: z.iso.datetime().nullable(),
 });
 
 export type StockLedgerEntryDTO = z.infer<typeof StockLedgerEntrySchema>;
@@ -84,6 +88,13 @@ export type StockLedgerEntryDTO = z.infer<typeof StockLedgerEntrySchema>;
 export const StockLedgerEntryListResponseSchema = z.array(
   StockLedgerEntrySchema,
 );
+
+// An ACCEPT entry with its product, for the recent-receipts list.
+export const StockReceiptSchema = StockLedgerEntrySchema.extend({
+  productName: z.string(),
+});
+
+export type StockReceiptDTO = z.infer<typeof StockReceiptSchema>;
 
 export type StockLedgerEntryWithSize = StockLedgerEntry & {
   product: Pick<Product, "cartonSize">;
@@ -117,6 +128,7 @@ export function ToStockLedgerEntryDTO(
     createdById: entry.createdById,
     createdByName,
     createdAt: entry.createdAt.toISOString(),
+    receivedAt: entry.receivedAt?.toISOString() ?? null,
   };
 }
 
@@ -125,6 +137,8 @@ export const AcceptStockInputSchema = z.object({
   productId: z.string().min(1, "Product is required"),
   cartons: z.coerce.number().positive().finite(),
   note: z.string().trim().max(500).optional(),
+  // The day it came in; today when omitted (src/lib/received-date.ts).
+  receivedDate: ReceivedDateSchema.optional(),
 });
 
 export type AcceptStockInput = z.infer<typeof AcceptStockInputSchema>;

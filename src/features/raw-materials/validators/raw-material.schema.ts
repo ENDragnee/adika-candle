@@ -5,6 +5,7 @@ import type {
   RawMaterialLedgerEntry,
 } from "@/generated/prisma/client";
 import { ListQuerySchema } from "@/lib/list-query";
+import { ReceivedDateSchema } from "@/lib/received-date";
 import { RAW_MATERIAL_KINDS } from "../material-units";
 
 export const RawMaterialKindSchema = z.enum(RAW_MATERIAL_KINDS);
@@ -185,6 +186,9 @@ export const RawMaterialLedgerEntrySchema = z.object({
   createdById: z.string(),
   createdByName: z.string().nullable(),
   createdAt: z.iso.datetime(),
+  // RECEIVED, and wax CONSUMED by accepted stock: the day it actually
+  // happened. Null = it happened at createdAt.
+  receivedAt: z.iso.datetime().nullable(),
 });
 
 export type RawMaterialLedgerEntryDTO = z.infer<
@@ -194,6 +198,14 @@ export type RawMaterialLedgerEntryDTO = z.infer<
 export const RawMaterialLedgerEntryListResponseSchema = z.array(
   RawMaterialLedgerEntrySchema,
 );
+
+// A RECEIVED entry with its material, for the recent-receipts list.
+export const MaterialReceiptSchema = RawMaterialLedgerEntrySchema.extend({
+  materialName: z.string(),
+  kind: RawMaterialKindSchema,
+});
+
+export type MaterialReceiptDTO = z.infer<typeof MaterialReceiptSchema>;
 
 export function ToRawMaterialLedgerEntryDTO(
   entry: RawMaterialLedgerEntry & {
@@ -213,6 +225,7 @@ export function ToRawMaterialLedgerEntryDTO(
     createdById: entry.createdById,
     createdByName,
     createdAt: entry.createdAt.toISOString(),
+    receivedAt: entry.receivedAt?.toISOString() ?? null,
   };
 }
 
@@ -227,6 +240,8 @@ export const RecordMaterialActivityInputSchema = z.discriminatedUnion("type", [
     type: z.literal("RECEIVED"),
     quantityKg: z.coerce.number().positive().finite(),
     note: z.string().trim().max(500).optional(),
+    // The day it arrived; today when omitted (src/lib/received-date.ts).
+    receivedDate: ReceivedDateSchema.optional(),
   }),
 ]);
 

@@ -1,9 +1,11 @@
 import { axiosInstance } from "@/lib/axios";
 import type { Paginated, PaginationParams } from "@/lib/pagination";
+import type { ChangeReceivedDateInput } from "@/lib/received-date";
 import type { StockCountInput } from "@/lib/schemas/stock-count.schema";
 import type { RawMaterialKind } from "../material-units";
 import type {
   CreateRawMaterialInput,
+  MaterialReceiptDTO,
   RawMaterialBalanceDTO,
   RawMaterialBalanceQuery,
   RawMaterialDTO,
@@ -94,6 +96,28 @@ export async function RecordMaterialCount(
 ): Promise<RawMaterialLedgerEntryDTO> {
   const { data } = await axiosInstance.post<RawMaterialLedgerEntryDTO>(
     `/api/v1/raw-materials/${materialId}/count`,
+    input,
+  );
+  return data;
+}
+
+export async function FetchMaterialReceipts(
+  params: PaginationParams = {},
+): Promise<Paginated<MaterialReceiptDTO>> {
+  const { data } = await axiosInstance.get<Paginated<MaterialReceiptDTO>>(
+    "/api/v1/raw-materials/receipts",
+    { params },
+  );
+  return data;
+}
+
+export async function ChangeMaterialReceivedDate(
+  materialId: string,
+  entryId: string,
+  input: ChangeReceivedDateInput,
+): Promise<RawMaterialLedgerEntryDTO> {
+  const { data } = await axiosInstance.patch<RawMaterialLedgerEntryDTO>(
+    `/api/v1/raw-materials/${materialId}/ledger/${entryId}`,
     input,
   );
   return data;
