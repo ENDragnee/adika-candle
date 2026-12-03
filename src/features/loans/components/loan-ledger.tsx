@@ -8,13 +8,13 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import {
   DescribeLoanBalance,
   FormatDateTime,
   FormatMoney,
   FormatSignedMoney,
 } from "@/lib/format";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { usePagination } from "@/lib/use-pagination";
 import { useLoanTransactions } from "../hooks/use-loans";
 import { LOAN_TRANSACTION_META } from "../labels";
@@ -128,9 +128,7 @@ export function LoanLedger({ accountId }: { accountId: string }) {
           title="Customer account history"
           columns={exportColumns}
           rows={() =>
-            FetchLoanTransactions(accountId, { pageSize: MAX_PAGE_SIZE }).then(
-              (result) => result.data,
-            )
+            FetchAllPages((page) => FetchLoanTransactions(accountId, page))
           }
         />
       </div>

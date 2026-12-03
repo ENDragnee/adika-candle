@@ -34,6 +34,7 @@ import { CardSkeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatTile } from "@/features/analytics/components/stat-tile";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import {
   DescribeLoanBalance,
   FormatDate,
@@ -41,7 +42,6 @@ import {
   FormatRelative,
   Pluralize,
 } from "@/lib/format";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { usePagination } from "@/lib/use-pagination";
 import { cn } from "@/lib/utils";
 import { useLoanAccounts } from "../hooks/use-loans";
@@ -289,11 +289,9 @@ export function LoanOversightList() {
               title="Customer balances"
               columns={exportColumns}
               rows={() =>
-                FetchLoanAccounts({
-                  ...params,
-                  page: 1,
-                  pageSize: MAX_PAGE_SIZE,
-                }).then((page) => page.data)
+                FetchAllPages((page) =>
+                  FetchLoanAccounts({ ...params, ...page }),
+                )
               }
             />
           </div>

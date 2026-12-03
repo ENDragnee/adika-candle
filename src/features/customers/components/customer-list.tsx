@@ -11,7 +11,7 @@ import { ExportMenu } from "@/components/ui/export-menu";
 import { Input } from "@/components/ui/input";
 import { LoanBalance } from "@/features/loans/components/loan-balance-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { useDebounce } from "@/lib/use-debounce";
 import { usePagination } from "@/lib/use-pagination";
 import { useCustomers } from "../hooks/use-customers";
@@ -120,10 +120,12 @@ export function CustomerList({
             title="Customers"
             columns={exportColumns}
             rows={() =>
-              FetchCustomers({
-                pageSize: MAX_PAGE_SIZE,
-                ...(debouncedSearch && { search: debouncedSearch }),
-              }).then((result) => result.data)
+              FetchAllPages((page) =>
+                FetchCustomers({
+                  ...page,
+                  ...(debouncedSearch && { search: debouncedSearch }),
+                }),
+              )
             }
           />
         </div>
