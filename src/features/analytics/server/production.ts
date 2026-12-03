@@ -18,7 +18,7 @@ import {
   WAX_MATERIAL_NAME,
 } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
-import { EffectiveDate } from "@/lib/received-date";
+import { DatedByReceipt } from "@/lib/received-date";
 import { InPeriod, Sum, ZERO } from "./decimal";
 import {
   BuildDayBuckets,
@@ -599,13 +599,4 @@ export async function BuildProductionReport(
     materialEntries,
     stockEntries,
   });
-}
-
-function DatedByReceipt<T extends { receivedAt: Date | null; createdAt: Date }>(
-  entries: T[],
-): T[] {
-  return entries.map((entry) => ({
-    ...entry,
-    createdAt: EffectiveDate(entry),
-  }));
 }

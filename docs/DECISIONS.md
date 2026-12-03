@@ -12,6 +12,49 @@ undo.
 
 ---
 
+## 2026-12-03 — Where the received date is used (and where it isn't)
+
+**Decided:** we checked every place that dates stock or material
+ledger entries.
+
+- **Metrics already on the received date:** Analytics → Production, the
+  GraphQL `productionReport` and the dashboard's "produced today". The
+  Production report covers produced/received/used, opening/closing, the
+  trend and heatmap, the wax check, the runway's average daily use and
+  custom date ranges. Their date logic now lives in tested helpers in
+  `src/lib/received-date.ts`: `DatedByReceipt`, `ReceivedSinceWhere`
+  and `LatestEffectiveDates`.
+- **New "Last received" value** on the stock and material lists, their
+  exports and the detail pages. It sits next to "Last movement" and
+  does not replace it.
+
+**Why:** the complaint was that pages still ignored the received date.
+The only metrics that sum receipts were already switched. What still
+read entry time were the "Last movement" values. They come from the
+balance's `updatedAt`, which moves on every entry, sales and counts
+included. People read them as "when did stock last come in".
+
+- **Kept "Last movement".** It answers a different question: when the
+  balance last changed. Stock alerts use the same time.
+- **Last received is never `max(createdAt)`.** A late-entered receipt
+  has the newest `createdAt` but can carry an older received day. We
+  take two grouped maxima, `receivedAt` where set and `createdAt` where
+  null, and keep the later one (`LatestEffectiveDates`).
+- **Entry order stays in ledgers, receipt lists and the balance-history
+  chart.** Each `balanceAfterKg` is the running balance right after
+  that entry. It only reads true in the order entries were made.
+  Re-sorting by received date would draw balances that never existed.
+  Instead the ledger's date column is now "Recorded", beside "Received
+  on". The chart tooltip adds "received …" when the day differs.
+- **Opening/closing stays exact.** It sums signed deltas by effective
+  date. An entry received inside a period but entered after it counts
+  in that period, not in the "after" sum. Loading by
+  `createdAt >= since` is still a safe superset. A test covers a
+  late-entered delivery.
+- **Left on `createdAt`:** sales-only metrics (`Sale.createdAt`), wax
+  counts (made live, no `receivedAt`), the activity log, backups and
+  the internal ordering of sale reversals.
+
 ## 2026-12-02 — Received dates on accepted stock and deliveries
 
 **Decided:** `StockLedgerEntry.receivedAt` (ACCEPT) and

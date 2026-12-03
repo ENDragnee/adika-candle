@@ -14,8 +14,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { NeedsStockAttention } from "@/features/stock/stock-status";
+import { BusinessDateKey } from "@/lib/business-time";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatRelative } from "@/lib/format";
+import { FormatDate, FormatRelative } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
@@ -153,6 +154,13 @@ export function MaterialBalanceList({
       className: "tabular-nums text-muted-foreground",
     },
     {
+      key: "received",
+      header: "Last received",
+      cell: (balance) =>
+        balance.lastReceivedAt ? FormatDate(balance.lastReceivedAt) : "Never",
+      className: "text-muted-foreground",
+    },
+    {
       key: "updated",
       header: "Last movement",
       cell: (balance) =>
@@ -182,6 +190,13 @@ export function MaterialBalanceList({
       header: "Used by",
       value: (balance) =>
         balance.usedBy.map((product) => product.name).join(", "),
+    },
+    {
+      header: "Last received",
+      value: (balance) =>
+        balance.lastReceivedAt
+          ? BusinessDateKey(new Date(balance.lastReceivedAt))
+          : "",
     },
     { header: "Last movement", value: (balance) => balance.updatedAt ?? "" },
   ];

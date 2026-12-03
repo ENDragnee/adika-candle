@@ -10,7 +10,7 @@ import { Section } from "@/components/ui/section";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { BalanceHistoryChart } from "@/features/analytics/components/balance-history-chart";
 import { useProduct } from "@/features/products/hooks/use-products";
-import { FormatRelative } from "@/lib/format";
+import { FormatDate, FormatRelative } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -107,7 +107,7 @@ export function ProductStockDetail({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Fact label="Remaining">
           <span
             className={cn(Number(balance.quantityKg) < 0 && "text-destructive")}
@@ -126,6 +126,11 @@ export function ProductStockDetail({
           ) : (
             FormatPacking(balance.thresholdCartons)
           )}
+        </Fact>
+        <Fact label="Last received">
+          {balance.lastReceivedAt
+            ? FormatDate(balance.lastReceivedAt)
+            : "Never"}
         </Fact>
         <Fact label="Last movement">
           {balance.updatedAt ? FormatRelative(balance.updatedAt) : "None yet"}

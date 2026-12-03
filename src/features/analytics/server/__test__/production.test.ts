@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
+import { DatedByReceipt } from "@/lib/received-date";
 import { BuildPeriodWindow } from "../periods";
 import {
   ComputeProductionReport,
@@ -129,6 +130,46 @@ describe("ComputeProductionReport", () => {
     expect(row.openingKg).toBe("0");
     expect(row.receivedKg).toBe("100");
     expect(row.closingKg).toBe("100");
+  });
+
+  it("files a late-entered delivery under its received day, balances intact", () => {
+    // 100 wax came in yesterday but was entered this morning, after the
+    // day's 30 kg was used. Live balance 70.
+    const materialEntries = DatedByReceipt([
+      {
+        materialId: "m1",
+        type: "RECEIVED" as const,
+        quantityKg: D(100),
+        receivedAt: YESTERDAY,
+        createdAt: TODAY,
+      },
+      {
+        materialId: "m1",
+        type: "CONSUMED" as const,
+        quantityKg: D(30),
+        receivedAt: null,
+        createdAt: TODAY,
+      },
+    ]);
+    const yesterday = Report({
+      offset: -1,
+      materialBalance: 70,
+      materialEntries,
+    }).materials[0];
+    const today = Report({ materialBalance: 70, materialEntries }).materials[0];
+
+    expect(yesterday).toMatchObject({
+      openingKg: "0",
+      receivedKg: "100",
+      consumedKg: "0",
+      closingKg: "100",
+    });
+    expect(today).toMatchObject({
+      openingKg: "100",
+      receivedKg: "0",
+      consumedKg: "30",
+      closingKg: "70",
+    });
   });
 
   it("reports packaging apart, with sale use net of voids", () => {

@@ -1,4 +1,5 @@
 import { SortMaterials } from "@/features/raw-materials/material-order";
+import { LoadLastReceivedByMaterial } from "@/features/raw-materials/server/last-received";
 import {
   MATERIAL_USED_BY_INCLUDE,
   RawMaterialBalanceQuerySchema,
@@ -50,8 +51,9 @@ export const GET = CreateApiRoute({
       const all = SortMaterials(
         await prisma.rawMaterial.findMany({ where, include }),
       );
+      const page = all.slice(skip, skip + take);
       return {
-        data: all.slice(skip, skip + take).map(ToRawMaterialBalanceDTO),
+        data: await WithLastReceived(page),
         pagination: BuildPaginationMeta(query, all.length),
       };
     }
@@ -61,8 +63,19 @@ export const GET = CreateApiRoute({
       prisma.rawMaterial.count({ where }),
     ]);
     return {
-      data: materials.map(ToRawMaterialBalanceDTO),
+      data: await WithLastReceived(materials),
       pagination: BuildPaginationMeta(query, total),
     };
   },
 });
+
+async function WithLastReceived(
+  materials: Parameters<typeof ToRawMaterialBalanceDTO>[0][],
+) {
+  const lastReceived = await LoadLastReceivedByMaterial(
+    materials.map((material) => material.id),
+  );
+  return materials.map((material) =>
+    ToRawMaterialBalanceDTO(material, lastReceived.get(material.id) ?? null),
+  );
+}

@@ -123,6 +123,9 @@ export const RawMaterialBalanceSchema = z.object({
   // null means this material has never had a balance row created — i.e. no
   // activity has ever been recorded for it.
   updatedAt: z.iso.datetime().nullable(),
+  // The latest day a delivery came in (EffectiveDate of its RECEIVED
+  // entries), or null if none has. Unlike updatedAt, backdating moves it.
+  lastReceivedAt: z.iso.datetime().nullable(),
 });
 
 export type RawMaterialBalanceDTO = z.infer<typeof RawMaterialBalanceSchema>;
@@ -152,6 +155,7 @@ type RawMaterialWithBalance = RawMaterial &
 
 export function ToRawMaterialBalanceDTO(
   material: RawMaterialWithBalance,
+  lastReceivedAt: Date | null = null,
 ): RawMaterialBalanceDTO {
   return {
     materialId: material.id,
@@ -161,6 +165,7 @@ export function ToRawMaterialBalanceDTO(
     quantityKg: (material.balance?.quantityKg ?? 0).toString(),
     lowStockThreshold: material.lowStockThreshold?.toString() ?? null,
     updatedAt: material.balance?.updatedAt.toISOString() ?? null,
+    lastReceivedAt: lastReceivedAt?.toISOString() ?? null,
   };
 }
 

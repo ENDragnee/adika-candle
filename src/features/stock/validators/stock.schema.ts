@@ -24,6 +24,9 @@ export const StockBalanceSchema = z.object({
   // null means this product has never had a StockBalance row created —
   // i.e. stock has never been accepted for it.
   updatedAt: z.iso.datetime().nullable(),
+  // The latest day stock came in (EffectiveDate of its ACCEPT entries),
+  // or null if it never has. Unlike updatedAt, backdating moves it.
+  lastReceivedAt: z.iso.datetime().nullable(),
 });
 
 export type StockBalanceDTO = z.infer<typeof StockBalanceSchema>;
@@ -34,6 +37,7 @@ type ProductWithStockBalance = Product & { stockBalance: StockBalance | null };
 
 export function ToStockBalanceDTO(
   product: ProductWithStockBalance,
+  lastReceivedAt: Date | null = null,
 ): StockBalanceDTO {
   const quantityKg = product.stockBalance?.quantityKg;
   return {
@@ -50,6 +54,7 @@ export function ToStockBalanceDTO(
       : null,
     isActive: product.isActive,
     updatedAt: product.stockBalance?.updatedAt.toISOString() ?? null,
+    lastReceivedAt: lastReceivedAt?.toISOString() ?? null,
   };
 }
 

@@ -9,7 +9,7 @@ import { CardSkeleton } from "@/components/ui/skeleton";
 import { BalanceHistoryChart } from "@/features/analytics/components/balance-history-chart";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { NeedsStockAttention } from "@/features/stock/stock-status";
-import { FormatRelative } from "@/lib/format";
+import { FormatDate, FormatRelative } from "@/lib/format";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import {
@@ -68,7 +68,7 @@ export function MaterialDetail({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-xl sm:grid-cols-3">
+        <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-2xl sm:grid-cols-4">
           <Card size="sm">
             <CardContent className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">On hand</span>
@@ -79,6 +79,18 @@ export function MaterialDetail({
                 )}
               >
                 {FormatMaterialQuantity(balance.quantityKg, kind)}
+              </span>
+            </CardContent>
+          </Card>
+          <Card size="sm">
+            <CardContent className="flex flex-col gap-1">
+              <span className="text-xs text-muted-foreground">
+                Last received
+              </span>
+              <span className="text-lg font-semibold">
+                {balance.lastReceivedAt
+                  ? FormatDate(balance.lastReceivedAt)
+                  : "Never"}
               </span>
             </CardContent>
           </Card>
