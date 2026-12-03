@@ -28,7 +28,7 @@ function BuildColumns(
   return [
     {
       key: "date",
-      header: "Date",
+      header: "Recorded",
       cell: (entry) => FormatDateTime(entry.createdAt),
     },
     {
@@ -101,7 +101,7 @@ function BuildColumns(
 }
 
 const exportColumns: ExportColumn<StockLedgerEntryDTO>[] = [
-  { header: "Date", value: (entry) => FormatDateTime(entry.createdAt) },
+  { header: "Recorded", value: (entry) => FormatDateTime(entry.createdAt) },
   {
     header: "What happened",
     value: (entry) => STOCK_ENTRY_META[entry.type].label,

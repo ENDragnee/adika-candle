@@ -9,8 +9,9 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ListSearch } from "@/components/ui/list-search";
 import { type SortOption, SortSelect } from "@/components/ui/sort-select";
+import { BusinessDateKey } from "@/lib/business-time";
 import type { ExportColumn } from "@/lib/export/export-column";
-import { FormatRelative } from "@/lib/format";
+import { FormatDate, FormatRelative } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useListParams } from "@/lib/use-list-params";
@@ -104,6 +105,13 @@ export function StockBalanceList({
       className: "text-right tabular-nums text-muted-foreground",
     },
     {
+      key: "received",
+      header: "Last received",
+      cell: (balance) =>
+        balance.lastReceivedAt ? FormatDate(balance.lastReceivedAt) : "Never",
+      className: "text-muted-foreground",
+    },
+    {
       key: "updated",
       header: "Last movement",
       cell: (balance) =>
@@ -132,6 +140,13 @@ export function StockBalanceList({
     {
       header: "Alert level (crt)",
       value: (balance) => balance.thresholdCartons ?? "",
+    },
+    {
+      header: "Last received",
+      value: (balance) =>
+        balance.lastReceivedAt
+          ? BusinessDateKey(new Date(balance.lastReceivedAt))
+          : "",
     },
     { header: "Last movement", value: (balance) => balance.updatedAt ?? "" },
   ];

@@ -8,6 +8,7 @@ import { CreateApiRoute } from "@/lib/api-handlers/rest.handler";
 import { StartOfBusinessDay } from "@/lib/business-time";
 import { CartonsFromKg } from "@/lib/carton-decimal";
 import { prisma } from "@/lib/prisma";
+import { ReceivedSinceWhere } from "@/lib/received-date";
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -25,12 +26,7 @@ export const GET = CreateApiRoute({
       prisma.stockLedgerEntry.groupBy({
         by: ["productId", "type"],
         // Dated by when stock came in, not when it was entered.
-        where: {
-          OR: [
-            { receivedAt: { gte: todayStart } },
-            { receivedAt: null, createdAt: { gte: todayStart } },
-          ],
-        },
+        where: ReceivedSinceWhere(todayStart),
         _sum: { quantityKg: true },
       }),
     ]);

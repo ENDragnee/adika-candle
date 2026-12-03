@@ -71,6 +71,21 @@ from the receipt lists (`GET /api/v1/stock/receipts`,
 (`src/lib/received-date.ts`), never `createdAt` alone. Run
 `pnpm db:push`. See DECISIONS.
 
+**Received-date metrics (2026-12-03):** use the helpers in
+`received-date.ts` for any new stock or material report.
+`DatedByReceipt` re-dates loaded entries (Analytics → Production).
+`ReceivedSinceWhere` is the Prisma filter ("produced today").
+`LatestEffectiveDates` merges grouped maxima into the latest received
+day, which is never `max(createdAt)`. The stock and material balance
+DTOs carry `lastReceivedAt` (`server/last-received.ts`). The lists,
+detail pages and exports show it as "Last received", next to "Last
+movement", which is still the balance's `updatedAt` (entry time, any
+movement). Ledger tables, receipt lists and the balance-history chart
+stay in entry order. The ledger date column is now "Recorded", and the
+chart tooltip adds "received …" for a backdated entry. Stock alerts
+keep the balance's `updatedAt`. Sales-only metrics stay on
+`Sale.createdAt`.
+
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
 runway, crt, pkt, Wax check (crt added 2026-11-30, same layout as pkt:

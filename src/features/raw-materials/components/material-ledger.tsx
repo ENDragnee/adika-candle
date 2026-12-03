@@ -37,7 +37,7 @@ function BuildColumns(
   return [
     {
       key: "date",
-      header: "Date",
+      header: "Recorded",
       cell: (entry) => FormatDateTime(entry.createdAt),
     },
     {
@@ -110,7 +110,7 @@ function BuildExportColumns(
 ): ExportColumn<RawMaterialLedgerEntryDTO>[] {
   const unit = MATERIAL_KIND_META[kind].unit;
   return [
-    { header: "Date", value: (entry) => FormatDateTime(entry.createdAt) },
+    { header: "Recorded", value: (entry) => FormatDateTime(entry.createdAt) },
     {
       header: "What happened",
       value: (entry) => MATERIAL_ENTRY_META[entry.type].label,

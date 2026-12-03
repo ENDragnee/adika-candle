@@ -38,6 +38,47 @@ export function EffectiveDate(entry: {
   return entry.receivedAt ?? entry.createdAt;
 }
 
+// Ledger entries with createdAt replaced by their EffectiveDate, so date
+// math written against createdAt (period buckets, opening/closing) files
+// each one under the day it came in. For reports only: the ledgers
+// themselves keep the real createdAt order, so balanceAfterKg reads in
+// sequence.
+export function DatedByReceipt<
+  T extends { receivedAt: Date | null; createdAt: Date },
+>(entries: T[]): T[] {
+  return entries.map((entry) => ({
+    ...entry,
+    createdAt: EffectiveDate(entry),
+  }));
+}
+
+// Prisma `where` for "dated on or after `since`" by EffectiveDate.
+export function ReceivedSinceWhere(since: Date) {
+  return {
+    OR: [
+      { receivedAt: { gte: since } },
+      { receivedAt: null, createdAt: { gte: since } },
+    ],
+  };
+}
+
+// The latest EffectiveDate per key, from two grouped maxima: the latest
+// receivedAt among entries that have one, and the latest createdAt among
+// entries that don't. max(createdAt) alone would be wrong: a late-entered
+// entry has the newest createdAt but can carry an older received day.
+export function LatestEffectiveDates(
+  latestReceived: { key: string; at: Date | null }[],
+  latestUndated: { key: string; at: Date | null }[],
+): Map<string, Date> {
+  const latest = new Map<string, Date>();
+  for (const { key, at } of [...latestReceived, ...latestUndated]) {
+    if (!at) continue;
+    const current = latest.get(key);
+    if (!current || at > current) latest.set(key, at);
+  }
+  return latest;
+}
+
 export const ChangeReceivedDateInputSchema = z.object({
   receivedDate: ReceivedDateSchema,
 });

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { StartOfBusinessDate } from "../business-time";
 import {
+  DatedByReceipt,
   EffectiveDate,
   IsFutureDateKey,
+  LatestEffectiveDates,
   ReceivedAtFromDateKey,
   ReceivedDateSchema,
+  ReceivedSinceWhere,
   ReceivedSuffix,
   TodayDateKey,
 } from "../received-date";
@@ -38,6 +41,49 @@ describe("received date", () => {
     const receivedAt = new Date("2026-11-30T21:00:00Z");
     expect(EffectiveDate({ receivedAt, createdAt })).toBe(receivedAt);
     expect(EffectiveDate({ receivedAt: null, createdAt })).toBe(createdAt);
+  });
+
+  it("re-dates entries for reports without touching anything else", () => {
+    const createdAt = new Date("2026-12-02T06:00:00Z");
+    const receivedAt = new Date("2026-11-30T21:00:00Z");
+    const [late, live] = DatedByReceipt([
+      { id: "a", receivedAt, createdAt },
+      { id: "b", receivedAt: null, createdAt },
+    ]);
+    expect(late).toEqual({ id: "a", receivedAt, createdAt: receivedAt });
+    expect(live).toEqual({ id: "b", receivedAt: null, createdAt });
+  });
+
+  it("filters by received day, falling back to createdAt", () => {
+    const since = new Date("2026-12-01T21:00:00Z");
+    expect(ReceivedSinceWhere(since)).toEqual({
+      OR: [
+        { receivedAt: { gte: since } },
+        { receivedAt: null, createdAt: { gte: since } },
+      ],
+    });
+  });
+
+  it("takes the latest effective date per key across dated and undated maxima", () => {
+    const nov28 = new Date("2026-11-28T06:00:00Z");
+    const nov30 = new Date("2026-11-30T21:00:00Z");
+    const dec2 = new Date("2026-12-02T06:00:00Z");
+    const latest = LatestEffectiveDates(
+      [
+        { key: "late", at: nov30 },
+        { key: "old", at: nov28 },
+        { key: "dated", at: dec2 },
+      ],
+      [
+        { key: "late", at: nov28 },
+        { key: "old", at: dec2 },
+        { key: "none", at: null },
+      ],
+    );
+    expect(latest.get("late")).toBe(nov30);
+    expect(latest.get("old")).toBe(dec2);
+    expect(latest.get("dated")).toBe(dec2);
+    expect(latest.has("none")).toBe(false);
   });
 
   it("accepts only YYYY-MM-DD", () => {

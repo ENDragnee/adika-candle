@@ -3,6 +3,7 @@ import {
   FindProductPageInDefaultOrder,
   type ProductPageQuery,
 } from "@/features/products/server/default-order";
+import { LoadLastReceivedByProduct } from "@/features/stock/server/last-received";
 import {
   StockBalanceQuerySchema,
   StockBalanceSchema,
@@ -52,8 +53,13 @@ export const GET = CreateApiRoute({
         : FindPage({ where, orderBy, skip, take }),
       prisma.product.count({ where }),
     ]);
+    const lastReceived = await LoadLastReceivedByProduct(
+      products.map((product) => product.id),
+    );
     return {
-      data: products.map(ToStockBalanceDTO),
+      data: products.map((product) =>
+        ToStockBalanceDTO(product, lastReceived.get(product.id) ?? null),
+      ),
       pagination: BuildPaginationMeta(query, total),
     };
   },
