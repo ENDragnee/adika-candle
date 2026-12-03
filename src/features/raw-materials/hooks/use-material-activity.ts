@@ -12,7 +12,9 @@ import { Invalidate } from "@/lib/query-invalidation";
 import { qk } from "@/lib/query-keys";
 import type { StockCountInput } from "@/lib/schemas/stock-count.schema";
 import {
+  ChangeMaterialReceivedDate,
   FetchMaterialLedger,
+  FetchMaterialReceipts,
   RecordMaterialActivity,
   RecordMaterialCount,
 } from "../services/raw-material.service";
@@ -60,5 +62,35 @@ export function useRecordMaterialCount(materialId: string) {
       toast.success("Stock count recorded");
     },
     meta: { errorTitle: "Couldn't record the stock count" },
+  });
+}
+
+// Recent deliveries, newest first (the Inventory Manager's list).
+export function useMaterialReceipts(params: PaginationParams = {}) {
+  return useQuery({
+    queryKey: qk.materials.receipts(params),
+    queryFn: () => FetchMaterialReceipts(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useChangeMaterialReceivedDate() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      materialId,
+      entryId,
+      receivedDate,
+    }: {
+      materialId: string;
+      entryId: string;
+      receivedDate: string;
+    }) => ChangeMaterialReceivedDate(materialId, entryId, { receivedDate }),
+    onSuccess: () => {
+      Invalidate(queryClient, "material");
+      toast.success("Received date changed");
+    },
+    meta: { errorTitle: "Couldn't change the received date" },
   });
 }

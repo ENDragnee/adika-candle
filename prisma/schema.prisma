@@ -301,6 +301,14 @@ model StockLedgerEntry {
   // the SALE_VOID entry that reverses it.
   saleId         String?
   sale           Sale?          @relation(fields: [saleId], references: [id])
+  // ACCEPT only: the day the stock actually came in, when it was entered
+  // later (e.g. after the Inventory Manager's day off). Set to now unless
+  // another day is picked; editable afterwards. Reports date the entry by
+  // this, falling back to createdAt (src/lib/received-date.ts).
+  receivedAt     DateTime?
+  // The wax CONSUMED entry this ACCEPT wrote, so a received-date change
+  // moves the wax use with it.
+  waxEntries     RawMaterialLedgerEntry[]
   createdById    String
   createdAt      DateTime       @default(now())
 
@@ -390,11 +398,19 @@ model RawMaterialLedgerEntry {
   // Set on SALE_USE/SALE_VOID/SALE_RESTORE — the sale that used it.
   saleId         String?
   sale           Sale?                @relation(fields: [saleId], references: [id])
+  // RECEIVED: the day the delivery actually arrived. CONSUMED by accepted
+  // stock: that stock entry's received day. Null = it happened when it
+  // was recorded (createdAt).
+  receivedAt     DateTime?
+  // Set on the wax CONSUMED entry AcceptStock writes.
+  stockEntryId   String?
+  stockEntry     StockLedgerEntry?    @relation(fields: [stockEntryId], references: [id])
   createdById    String
   createdAt      DateTime             @default(now())
 
   @@index([materialId, createdAt])
   @@index([saleId])
+  @@index([stockEntryId])
   @@map("raw_material_ledger_entry")
 }
 

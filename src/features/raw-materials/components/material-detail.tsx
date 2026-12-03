@@ -27,9 +27,11 @@ import { MaterialLedger } from "./material-ledger";
 export function MaterialDetail({
   materialId,
   canAdjust,
+  canChangeDate,
 }: {
   materialId: string;
   canAdjust: boolean;
+  canChangeDate: boolean;
 }) {
   const { data: material } = useRawMaterial(materialId);
   const { data: balance, isLoading } = useRawMaterialBalance(materialId);
@@ -175,7 +177,11 @@ export function MaterialDetail({
       </Section>
 
       <Section title="History" description="Newest first.">
-        <MaterialLedger materialId={materialId} kind={kind} />
+        <MaterialLedger
+          materialId={materialId}
+          kind={kind}
+          canChangeDate={canChangeDate}
+        />
       </Section>
     </div>
   );

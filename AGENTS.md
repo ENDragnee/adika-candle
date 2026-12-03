@@ -60,6 +60,17 @@ headers, messages, help, tutorial) says only `crt` / `pkt`, never
 URL values keep the long names. Re-run `pnpm db:push` and
 `pnpm db:seed` (backfills cartons and packets).
 
+**Received dates (2026-12-02):** accepting stock and recording a
+delivery take a "Received on" day (today by default; never future or in
+a closed period). Stored in `receivedAt` on the ledger entry; the wax an
+accept uses takes the same date (`stockEntryId`). Change it later with
+`PATCH …/stock/[productId]/ledger/[entryId]` or
+`…/raw-materials/[id]/ledger/[entryId]`. The Inventory Manager does that
+from the receipt lists (`GET /api/v1/stock/receipts`,
+`/raw-materials/receipts`). Reports date entries with `EffectiveDate`
+(`src/lib/received-date.ts`), never `createdAt` alone. Run
+`pnpm db:push`. See DECISIONS.
+
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
 runway, crt, pkt, Wax check (crt added 2026-11-30, same layout as pkt:

@@ -43,9 +43,11 @@ function Fact({
 export function ProductStockDetail({
   productId,
   canAdjust,
+  canChangeDate,
 }: {
   productId: string;
   canAdjust: boolean;
+  canChangeDate: boolean;
 }) {
   const { data: product } = useProduct(productId);
   const { data: balancesResult, isLoading } = useStockBalances({ productId });
@@ -149,7 +151,7 @@ export function ProductStockDetail({
         title="History"
         description="Every movement in and out, newest first."
       >
-        <StockLedger productId={productId} />
+        <StockLedger productId={productId} canChangeDate={canChangeDate} />
       </Section>
     </div>
   );

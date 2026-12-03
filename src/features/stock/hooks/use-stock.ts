@@ -13,8 +13,10 @@ import { qk } from "@/lib/query-keys";
 import type { ProductStockCountInput } from "@/lib/schemas/stock-count.schema";
 import {
   AcceptStock,
+  ChangeStockReceivedDate,
   FetchProductLedger,
   FetchStockBalances,
+  FetchStockReceipts,
   FetchStockSummary,
   RecordStockCount,
   type StockBalancesQueryParams,
@@ -93,5 +95,36 @@ export function useRecordStockCount(productId: string) {
       toast.success("Stock count recorded");
     },
     meta: { errorTitle: "Couldn't record the stock count" },
+  });
+}
+
+// Recent stock accepted, newest first (the Inventory Manager's list).
+export function useStockReceipts(params: PaginationParams = {}) {
+  return useQuery({
+    queryKey: qk.stock.receipts(params),
+    queryFn: () => FetchStockReceipts(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// Moves accepted stock (and the wax it used) to the day it came in.
+export function useChangeStockReceivedDate() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      productId,
+      entryId,
+      receivedDate,
+    }: {
+      productId: string;
+      entryId: string;
+      receivedDate: string;
+    }) => ChangeStockReceivedDate(productId, entryId, { receivedDate }),
+    onSuccess: () => {
+      Invalidate(queryClient, "production");
+      toast.success("Received date changed");
+    },
+    meta: { errorTitle: "Couldn't change the received date" },
   });
 }

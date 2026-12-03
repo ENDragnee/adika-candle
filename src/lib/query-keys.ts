@@ -31,6 +31,8 @@ export const qk = {
     ledgerAll: ["raw-materials", "ledger"] as const,
     ledger: (id: string, params: Params = {}) =>
       ["raw-materials", "ledger", id, params] as const,
+    receipts: (params: Params = {}) =>
+      ["raw-materials", "receipts", params] as const,
   },
   stock: {
     all: ["stock"] as const,
@@ -40,6 +42,7 @@ export const qk = {
     ledgerAll: ["stock", "ledger"] as const,
     ledger: (productId: string, params: Params = {}) =>
       ["stock", "ledger", productId, params] as const,
+    receipts: (params: Params = {}) => ["stock", "receipts", params] as const,
   },
   sales: {
     all: ["sales"] as const,

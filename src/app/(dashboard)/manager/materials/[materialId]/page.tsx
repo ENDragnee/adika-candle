@@ -15,11 +15,16 @@ export default async function ManagerMaterialDetailPage(
   }
 
   const { materialId } = await props.params;
+  const permissions = session.user.permissions;
 
   return (
     <MaterialDetail
       materialId={materialId}
-      canAdjust={session.user.permissions.includes("stock:adjust")}
+      canAdjust={permissions.includes("stock:adjust")}
+      canChangeDate={
+        permissions.includes("raw-material:record") ||
+        permissions.includes("raw-material:manage")
+      }
     />
   );
 }

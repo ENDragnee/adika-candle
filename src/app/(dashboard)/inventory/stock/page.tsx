@@ -16,7 +16,9 @@ export default async function InventoryStockPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader description="Current balances across all products." />
-      <InventoryStockView />
+      <InventoryStockView
+        canChangeDate={await CheckPermission("stock:accept")}
+      />
     </div>
   );
 }

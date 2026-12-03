@@ -12,6 +12,44 @@ undo.
 
 ---
 
+## 2026-12-02 — Received dates on accepted stock and deliveries
+
+**Decided:** `StockLedgerEntry.receivedAt` (ACCEPT) and
+`RawMaterialLedgerEntry.receivedAt` (RECEIVED, plus the wax CONSUMED
+that an accept writes) record the day stock or a delivery actually came
+in. The accept and receive forms have a "Received on" date, today by
+default. The date can be changed later from the history tables and from
+the new "Recently accepted" / "Recent deliveries" lists on the
+Inventory Manager's pages.
+
+**Why:** when the Inventory Manager is off, stock that came in that day
+is entered the next working day. Reports then counted it on the wrong
+day.
+
+- **A separate column, not a changed `createdAt`.** `createdAt` keeps
+  the real entry time, so ledgers still sort in entry order and
+  `balanceAfterKg` still reads in sequence. Reports file entries by
+  `EffectiveDate` (`receivedAt ?? createdAt`, `src/lib/received-date.ts`):
+  Analytics → Production and the dashboard's "produced today". The
+  opening/closing math only sums deltas by date, so it stays exact.
+  Production still loads by `createdAt >= since`; that is safe because a
+  received date is never after `createdAt`.
+- **Nullable, no backfill.** Older rows have null and fall back to
+  `createdAt`.
+- **Wax moves with its stock.** The wax CONSUMED entry links to its
+  ACCEPT (`stockEntryId`) and takes the same date. Otherwise backdating
+  stock would split the wax check across two days. Wax CONSUMED dates
+  can't be edited on their own.
+- **Day only.** People pick a calendar day in the business zone. Today
+  keeps the real time; an earlier day is stored as that day's local
+  midnight.
+- **Refused:** future days (`400 RECEIVED_DATE_IN_FUTURE`), and any day
+  in a closed period, including moving an entry out of one
+  (`409 PERIOD_LOCKED`, `ResolveReceivedAt` in `period-lock.ts`).
+- **Who can change it:** whoever can create it (`stock:accept`;
+  `raw-material:record` or `raw-material:manage`). Each change is in the
+  activity log. Only the date changes, never the quantity.
+
 ## 2026-11-30 — Notification table
 
 **Decided:** the bell's read and cleared state moved from a per-browser

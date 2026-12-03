@@ -6,8 +6,10 @@ import {
   RecordMaterialActivityInputSchema,
   ToRawMaterialLedgerEntryDTO,
 } from "@/features/raw-materials/validators/raw-material.schema";
+import { ResolveReceivedAt } from "@/features/system/server/period-lock";
 import { MaterialNameAndKind } from "@/lib/activity/names";
 import { CreateApiRoute } from "@/lib/api-handlers/rest.handler";
+import { ReceivedSuffix } from "@/lib/received-date";
 
 type Params = { id: string };
 
@@ -24,7 +26,7 @@ export const POST = CreateApiRoute<RecordMaterialActivityInput, Params>({
     return {
       type: "materials",
       action: "material.receive",
-      message: `Received ${FormatMaterialQuantity(body.quantityKg, kind)} of ${name}`,
+      message: `Received ${FormatMaterialQuantity(body.quantityKg, kind)} of ${name}${ReceivedSuffix(result.receivedAt, result.createdAt)}`,
       entityType: "material",
       entityId: params?.id,
       entityLabel: name,
@@ -32,14 +34,17 @@ export const POST = CreateApiRoute<RecordMaterialActivityInput, Params>({
         quantityKg: body.quantityKg,
         balanceAfterKg: result.balanceAfterKg,
         note: body.note,
+        receivedDate: body.receivedDate,
       },
     };
   },
   handler: async (body, session, params) => {
+    const receivedAt = await ResolveReceivedAt(body.receivedDate);
     const entry = await RecordMaterialReceipt({
       materialId: params?.id ?? "",
       quantityKg: body.quantityKg,
       note: body.note,
+      receivedAt,
       createdById: session?.id ?? "",
     });
     return ToRawMaterialLedgerEntryDTO(entry);
