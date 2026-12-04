@@ -1,6 +1,7 @@
 import {
   ConsumeWaxForProduction,
   CorrectionFields,
+  LaterThan,
   RewriteMaterialEntryQuantity,
 } from "@/features/raw-materials/server/material-movements";
 import {
@@ -175,8 +176,16 @@ export async function ChangeStockReceivedDate(input: {
 // file the right figures under the day it came in. More cartons need the
 // wax to cover them (409 INSUFFICIENT_WAX, like accepting stock). Fewer
 // cartons may leave stock negative when some was sold since; that is
-// shown as Negative, the same as an oversell. Returns the quantity before
-// and the updated entry, for the activity log.
+// shown as Negative, the same as an oversell.
+//
+// The stock balance row is locked first and the entry (with its wax) is
+// read after the lock, inside the transaction, so two corrections of one
+// entry run one after the other and each works out its difference from
+// the figure the other left. An accept with no linked wax entry (recorded
+// before 2026-12-02 and not matched by the seed backfill) still has its
+// stock corrected; waxCorrected is then false and the caller says so.
+// Returns the quantity before, the updated entry and waxCorrected, for
+// the activity log.
 export async function CorrectStockQuantity(input: {
   productId: string;
   entryId: string;
@@ -184,41 +193,45 @@ export async function CorrectStockQuantity(input: {
   reason: string;
   correctedById: string;
 }) {
-  const entry = await prisma.stockLedgerEntry.findUnique({
-    where: { id: input.entryId },
-    include: { product: true, waxEntries: true },
-  });
-  if (!entry || entry.productId !== input.productId) {
-    throw new DomainError("Entry not found", 404, "NOT_FOUND");
-  }
-  if (entry.type !== "ACCEPT") {
-    throw new DomainError(
-      "Only accepted stock's quantity can be corrected. Void a sale, or record a stock count, for anything else",
-      400,
-      "NOT_A_RECEIPT",
-    );
-  }
-  await AssertEntryPeriodOpen(EffectiveDate(entry));
-  const cartons = new Prisma.Decimal(input.cartons);
-  const quantityKg = KgFromCartons(cartons, entry.product.cartonSize);
-  const delta = quantityKg.minus(entry.quantityKg);
-  if (delta.isZero()) {
-    throw new DomainError(
-      "That's the quantity already recorded",
-      400,
-      "NO_CHANGE",
-    );
-  }
   const correction = {
     reason: input.reason,
     correctedById: input.correctedById,
     at: new Date(),
   };
 
-  const updated = await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT id FROM stock_balance WHERE "productId" = ${input.productId} FOR UPDATE
+    `;
+    const entry = await tx.stockLedgerEntry.findUnique({
+      where: { id: input.entryId },
+      include: { product: true, waxEntries: true },
+    });
+    if (!entry || entry.productId !== input.productId) {
+      throw new DomainError("Entry not found", 404, "NOT_FOUND");
+    }
+    if (entry.type !== "ACCEPT") {
+      throw new DomainError(
+        "Only accepted stock's quantity can be corrected. Void a sale, or record a stock count, for anything else",
+        400,
+        "NOT_A_RECEIPT",
+      );
+    }
+    await AssertEntryPeriodOpen(EffectiveDate(entry));
+    const cartons = new Prisma.Decimal(input.cartons);
+    const quantityKg = KgFromCartons(cartons, entry.product.cartonSize);
+    const delta = quantityKg.minus(entry.quantityKg);
+    if (delta.isZero()) {
+      throw new DomainError(
+        "That's the quantity already recorded",
+        400,
+        "NO_CHANGE",
+      );
+    }
+
     await ApplyStockDelta(tx, entry.productId, delta);
     await tx.stockLedgerEntry.updateMany({
-      where: { productId: entry.productId, createdAt: { gt: entry.createdAt } },
+      where: { productId: entry.productId, ...LaterThan(entry) },
       data: { balanceAfterKg: { increment: delta } },
     });
     const corrected = await tx.stockLedgerEntry.update({
@@ -234,8 +247,10 @@ export async function CorrectStockQuantity(input: {
 
     // The wax this stock used: one kg of wax per kg of candles, so it
     // moves by the same delta (more stock, more wax used).
+    let waxCorrected = false;
     for (const wax of entry.waxEntries) {
       if (wax.type !== "CONSUMED") continue;
+      waxCorrected = true;
       const { balanceAfter } = await RewriteMaterialEntryQuantity(
         tx,
         wax,
@@ -258,7 +273,10 @@ export async function CorrectStockQuantity(input: {
         }
       }
     }
-    return corrected;
+    return {
+      previousQuantityKg: entry.quantityKg,
+      entry: corrected,
+      waxCorrected,
+    };
   });
-  return { previousQuantityKg: entry.quantityKg, entry: updated };
 }

@@ -35,6 +35,21 @@ const store = {
 };
 
 type Increment = { balanceAfterKg: { increment: Prisma.Decimal } };
+// LaterThan: later createdAt, or the same createdAt and a greater id.
+type Later = {
+  OR: [{ createdAt: { gt: Date } }, { createdAt: Date; id: { gt: string } }];
+};
+function IsLater(row: Row, where: Later) {
+  const [after, tie] = where.OR;
+  return (
+    row.createdAt > after.createdAt.gt ||
+    (row.createdAt.getTime() === tie.createdAt.getTime() && row.id > tie.id.gt)
+  );
+}
+
+// Runs once when the balance row is locked: stands in for another
+// correction that committed while this one waited for the lock.
+let onLock: (() => void) | null = null;
 
 function ApplyUpdate<T extends Row>(row: T, data: Record<string, unknown>) {
   for (const [key, value] of Object.entries(data)) {
@@ -111,14 +126,11 @@ const fake = {
         where,
         data,
       }: {
-        where: { productId: string; createdAt: { gt: Date } };
+        where: { productId: string } & Later;
         data: Increment;
       }) => {
         for (const row of store.stock) {
-          if (
-            row.productId === where.productId &&
-            row.createdAt > where.createdAt.gt
-          ) {
+          if (row.productId === where.productId && IsLater(row, where)) {
             ApplyUpdate(row, data);
           }
         }
@@ -152,14 +164,11 @@ const fake = {
         where,
         data,
       }: {
-        where: { materialId: string; createdAt: { gt: Date } };
+        where: { materialId: string } & Later;
         data: Increment;
       }) => {
         for (const row of store.material) {
-          if (
-            row.materialId === where.materialId &&
-            row.createdAt > where.createdAt.gt
-          ) {
+          if (row.materialId === where.materialId && IsLater(row, where)) {
             ApplyUpdate(row, data);
           }
         }
@@ -179,6 +188,12 @@ const fake = {
       },
     ),
   },
+  $queryRaw: vi.fn(async () => {
+    const run = onLock;
+    onLock = null;
+    run?.();
+    return [];
+  }),
   $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(fake)),
 };
 
@@ -272,6 +287,7 @@ const correction = { reason: "Typed 50 instead of 5", correctedById: "u1" };
 
 beforeEach(() => {
   Seed();
+  onLock = null;
   assertOpen.mockReset();
   assertOpen.mockResolvedValue(undefined);
 });
@@ -375,6 +391,142 @@ describe("CorrectStockQuantity", () => {
     ).rejects.toMatchObject({ code: "NO_CHANGE" });
   });
 
+  it("reports the wax as untouched for an accept with no linked wax", async () => {
+    // Accepted before 2026-12-02 and not matched by the seed backfill.
+    const waxUsed = store.material.find((row) => row.id === "wax-used");
+    if (waxUsed) waxUsed.stockEntryId = null;
+
+    const { entry, waxCorrected } = await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+
+    expect(waxCorrected).toBe(false);
+    expect(entry.quantityKg.toString()).toBe("35");
+    expect(store.stockBalance.get("p1")?.toString()).toBe("21");
+    expect(waxUsed?.quantityKg.toString()).toBe("350");
+    expect(store.materialBalance.get("wax")?.toString()).toBe("50");
+  });
+
+  it("says the wax was corrected when it is linked", async () => {
+    const { waxCorrected } = await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+    expect(waxCorrected).toBe(true);
+  });
+
+  it("works out the difference from the entry read after the lock", async () => {
+    // Another correction (50 → 6 crt) commits while this one waits for
+    // the balance row: 6 crt accepted, 2 sold, 42 kg of wax used.
+    onLock = () => {
+      const accept = store.stock[0];
+      accept.quantityKg = Kg(6);
+      accept.balanceAfterKg = Kg(6);
+      store.stock[1].balanceAfterKg = Kg(4);
+      store.stockBalance.set("p1", Kg(4));
+      const waxUsed = store.material.find((row) => row.id === "wax-used");
+      if (waxUsed) {
+        waxUsed.quantityKg = D(42);
+        waxUsed.balanceAfterKg = D(358);
+      }
+      store.materialBalance.set("wax", D(358));
+    };
+
+    const { previousQuantityKg, entry } = await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+
+    expect(previousQuantityKg.toString()).toBe("42");
+    expect(entry.quantityKg.toString()).toBe("35");
+    expect(store.stock[1].balanceAfterKg.toString()).toBe("21");
+    expect(store.stockBalance.get("p1")?.toString()).toBe("21");
+    const waxUsed = store.material.find((row) => row.id === "wax-used");
+    expect(waxUsed?.quantityKg.toString()).toBe("35");
+    expect(store.materialBalance.get("wax")?.toString()).toBe("365");
+  });
+
+  it("refuses a correction another one already made", async () => {
+    // The other correction already set 5 crt.
+    onLock = () => {
+      store.stock[0].quantityKg = Kg(5);
+    };
+    await expect(
+      CorrectStockQuantity({
+        productId: "p1",
+        entryId: "accept",
+        cartons: 5,
+        ...correction,
+      }),
+    ).rejects.toMatchObject({ code: "NO_CHANGE" });
+  });
+
+  it("shifts rows written in the same moment after the entry", async () => {
+    // Same createdAt as the accept: "aa-before" sorts before it by id,
+    // "b-sale" after it. Likewise on the wax side.
+    store.stock.push(
+      {
+        id: "aa-before",
+        productId: "p1",
+        type: "ADJUSTMENT",
+        quantityKg: D(0),
+        balanceAfterKg: D(0),
+        createdAt: T(1),
+        originalQuantityKg: null,
+      },
+      {
+        id: "b-sale",
+        productId: "p1",
+        type: "SALE",
+        quantityKg: Kg(-1),
+        balanceAfterKg: Kg(49),
+        createdAt: T(1),
+        originalQuantityKg: null,
+      },
+    );
+    store.material.push(
+      {
+        id: "wax-a",
+        materialId: "wax",
+        type: "ADJUSTMENT",
+        quantityKg: D(0),
+        balanceAfterKg: D(400),
+        createdAt: T(1),
+        originalQuantityKg: null,
+      },
+      {
+        id: "wax-used-z",
+        materialId: "wax",
+        type: "ADJUSTMENT",
+        quantityKg: D(0),
+        balanceAfterKg: D(50),
+        createdAt: T(1),
+        originalQuantityKg: null,
+      },
+    );
+
+    await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+
+    const row = (id: string) =>
+      [...store.stock, ...store.material].find((entry) => entry.id === id);
+    expect(row("b-sale")?.balanceAfterKg.toString()).toBe("28");
+    expect(row("aa-before")?.balanceAfterKg.toString()).toBe("0");
+    expect(row("wax-used-z")?.balanceAfterKg.toString()).toBe("365");
+    expect(row("wax-a")?.balanceAfterKg.toString()).toBe("400");
+  });
+
   it("refuses entries in a closed period", async () => {
     assertOpen.mockRejectedValue(
       new DomainError("closed", 409, "PERIOD_LOCKED"),
@@ -405,6 +557,26 @@ describe("CorrectMaterialReceipt", () => {
     expect(entry.originalQuantityKg?.toString()).toBe("400");
     const waxUsed = store.material.find((row) => row.id === "wax-used");
     expect(waxUsed?.balanceAfterKg.toString()).toBe("100");
+    expect(store.materialBalance.get("wax")?.toString()).toBe("100");
+  });
+
+  it("works out the difference from the delivery read after the lock", async () => {
+    // Another correction (400 → 420 kg) commits first.
+    onLock = () => {
+      const delivery = store.material[0];
+      delivery.quantityKg = D(420);
+      delivery.balanceAfterKg = D(420);
+      store.material[1].balanceAfterKg = D(70);
+      store.materialBalance.set("wax", D(70));
+    };
+    const { previousQuantity } = await CorrectMaterialReceipt({
+      materialId: "wax",
+      entryId: "delivery",
+      quantity: 450,
+      ...correction,
+    });
+    expect(previousQuantity.toString()).toBe("420");
+    expect(store.material[1].balanceAfterKg.toString()).toBe("100");
     expect(store.materialBalance.get("wax")?.toString()).toBe("100");
   });
 

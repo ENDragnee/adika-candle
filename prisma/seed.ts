@@ -2,6 +2,7 @@ import {
   DEFAULT_MATERIAL_ALERT_LEVEL,
   RAW_MATERIAL_KINDS,
 } from "@/features/raw-materials/material-units";
+import { MatchWaxToAccepts } from "@/features/stock/server/wax-link-backfill";
 import { auth } from "@/lib/auth";
 import { GenerateCode } from "@/lib/generate-code";
 import {
@@ -380,6 +381,74 @@ async function seedLowStockAlertDefaults() {
   });
 }
 
+// Wax link backfill (2026-12-04): the wax an accept used points back at it
+// (stockEntryId) only since 2026-12-02. Older pairs are matched once
+// (MatchWaxToAccepts: note, user, kg, same moment) so correcting or
+// re-dating an old accept moves its wax too. Ambiguous or unmatched rows
+// stay unlinked; correcting those accepts says the wax wasn't corrected.
+const WAX_LINK_MARKER = "seed:wax-stock-entry-links";
+
+async function seedWaxLinks() {
+  const done = await prisma.systemSetting.findUnique({
+    where: { key: WAX_LINK_MARKER },
+  });
+  if (done) return;
+
+  const waxEntries = await prisma.rawMaterialLedgerEntry.findMany({
+    where: {
+      type: "CONSUMED",
+      stockEntryId: null,
+      note: { startsWith: "Made " },
+    },
+    select: {
+      id: true,
+      note: true,
+      createdById: true,
+      quantityKg: true,
+      createdAt: true,
+    },
+  });
+  let linked = 0;
+  let left = 0;
+  if (waxEntries.length > 0) {
+    const accepts = await prisma.stockLedgerEntry.findMany({
+      where: { type: "ACCEPT", waxEntries: { none: {} } },
+      select: {
+        id: true,
+        createdById: true,
+        quantityKg: true,
+        createdAt: true,
+        product: { select: { name: true } },
+      },
+    });
+    const match = MatchWaxToAccepts(
+      accepts.map((accept) => ({
+        ...accept,
+        productName: accept.product.name,
+      })),
+      waxEntries,
+    );
+    for (const link of match.links) {
+      await prisma.rawMaterialLedgerEntry.update({
+        where: { id: link.waxEntryId },
+        data: { stockEntryId: link.stockEntryId },
+      });
+    }
+    linked = match.links.length;
+    left = match.left;
+  }
+  console.log(
+    `Linked ${linked} wax entries to the stock they made; ${left} left unlinked.`,
+  );
+
+  await prisma.systemSetting.create({
+    data: {
+      key: WAX_LINK_MARKER,
+      value: { appliedAt: new Date().toISOString(), linked, left },
+    },
+  });
+}
+
 // Material names are unique; a rename that would clash is skipped with a
 // warning rather than failing the seed.
 async function RenameMaterialIfFree(id: string, from: string, to: string) {
@@ -457,6 +526,7 @@ async function main() {
   await seedCandleCatalog();
   await seedPackaging();
   await seedLowStockAlertDefaults();
+  await seedWaxLinks();
 
   // One Admin, one Manager and one Inventory Manager account. The defaults
   // are dev credentials; set SEED_ADMIN_* / SEED_MANAGER_* /

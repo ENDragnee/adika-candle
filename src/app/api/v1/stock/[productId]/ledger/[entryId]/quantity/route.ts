@@ -15,9 +15,12 @@ import {
 
 type Params = { productId: string; entryId: string };
 
-// The corrected entry, plus what it said just before this correction.
+// The corrected entry, plus what it said just before this correction and
+// whether the wax it used was corrected too (false when the accept has no
+// linked wax entry: only the stock moved).
 const ResultSchema = StockLedgerEntrySchema.extend({
   previousCartons: z.string(),
+  waxCorrected: z.boolean(),
 });
 type Result = z.infer<typeof ResultSchema>;
 
@@ -33,7 +36,7 @@ export const PATCH = CreateApiRoute<CorrectQuantityInput, Params, Result>({
     return {
       type: "stock",
       action: "stock.correct-quantity",
-      message: `Corrected accepted stock of ${name} from ${FormatPacking(result.previousCartons, "CARTON")} to ${FormatPacking(result.quantityCartons, "CARTON")}: ${body.reason}`,
+      message: `Corrected accepted stock of ${name} from ${FormatPacking(result.previousCartons, "CARTON")} to ${FormatPacking(result.quantityCartons, "CARTON")}: ${body.reason}${result.waxCorrected ? "" : ". The wax it used wasn't linked, so the wax was not corrected"}`,
       severity: "WARN",
       entityType: "product",
       entityId: params?.productId,
@@ -43,23 +46,26 @@ export const PATCH = CreateApiRoute<CorrectQuantityInput, Params, Result>({
         fromCartons: result.previousCartons,
         toCartons: result.quantityCartons,
         reason: body.reason,
+        waxCorrected: result.waxCorrected,
       },
     };
   },
   handler: async (body, session, params) => {
-    const { previousQuantityKg, entry } = await CorrectStockQuantity({
-      productId: params?.productId ?? "",
-      entryId: params?.entryId ?? "",
-      cartons: body.quantity,
-      reason: body.reason,
-      correctedById: session?.id ?? "",
-    });
+    const { previousQuantityKg, entry, waxCorrected } =
+      await CorrectStockQuantity({
+        productId: params?.productId ?? "",
+        entryId: params?.entryId ?? "",
+        cartons: body.quantity,
+        reason: body.reason,
+        correctedById: session?.id ?? "",
+      });
     return {
       ...ToStockLedgerEntryDTO(entry),
       previousCartons: CartonsString(
         previousQuantityKg,
         entry.product.cartonSize,
       ),
+      waxCorrected,
     };
   },
 });

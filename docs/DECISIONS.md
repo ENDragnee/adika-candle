@@ -48,9 +48,23 @@ the row and in the activity log, so nothing is lost.
   negative (shown as Negative, like an oversell), since the sales after it
   really happened.
 - Same quantity: 400 `NO_CHANGE`. Zero is allowed (entered by mistake).
-- "Later" means `createdAt` greater than the entry's; the balance moves
-  first (atomic increment holds the row lock), so concurrent writes can't
-  interleave.
+- "Later" means later in ledger order, (`createdAt`, `id`): a greater
+  `createdAt`, or the same `createdAt` and a greater `id` (`LaterThan`).
+  A row written in the same millisecond is still shifted. The ledger
+  lists order by the same pair, so what moves is what shows below.
+- Concurrent corrections: the balance row is locked first (`SELECT … FOR
+  UPDATE`, as a stock count does), then the entry (and its wax) is read
+  inside the transaction and the difference worked out from that row.
+  Reading before the transaction let two corrections of one row both use
+  the stale figure and apply the difference twice.
+- Accepts recorded before 2026-12-02 have no wax link (`stockEntryId`).
+  `pnpm db:seed` links them once (marker `seed:wax-stock-entry-links`,
+  `MatchWaxToAccepts`: note `Made N crt of <name>`, same user, same kg,
+  createdAt within 2 s), skipping anything ambiguous and logging how many
+  were linked / left. An accept still unlinked has only its stock
+  corrected: the response says `waxCorrected: false`, the toast tells the
+  Manager to record a wax count if needed, and the activity log says so.
+  The backfill also lets re-dating an old accept move its wax.
 
 ## 2026-12-04 — Sold dates on sales
 
