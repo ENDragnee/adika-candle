@@ -12,6 +12,36 @@ undo.
 
 ---
 
+## 2026-12-04 — Correction notices
+
+**What:** when the Manager corrects a quantity, whoever entered it
+finds out. The Inventory Manager's "Recently accepted" and deliveries
+lists (`StockReceiptList`, `MaterialReceiptList`) show the corrected
+figure with "Corrected · first entered as X" and the reason under it
+(`CorrectableQuantityCell` with `showReason`: printed, not a hover
+title, so it shows on phones too). And a correction made by someone
+other than the recorder (`correctedById !== createdById`) writes the
+recorder a bell message: "Manager corrected your 1 Dec receipt of
+Marel", "From 50 crt to 5 crt: <reason>".
+
+- **No new `NotificationKind`.** It is a `MESSAGE` row, written by the
+  server (`WriteMessage`, shared with recorded toasts). Clearing deletes
+  it and the newest-50 limit applies, like any message.
+- **Written inside the correction's transaction**
+  (`NotifyRecorderOfCorrection`), so a refused correction (wax short,
+  delivery already used) leaves no notice. A recorder whose account is
+  gone gets none: the row's foreign key would otherwise undo the
+  correction.
+- **One row per entry:** key `correction:<PRODUCT|MATERIAL>:<id>:<entryId>`.
+  Correcting the same entry again (or back) replaces the notice and makes
+  it unread. The bell reads the subject from the key and links there,
+  same targets as a stock alert (Manager detail page if the user has it,
+  otherwise the Inventory list holding the receipts).
+- Self-corrections notify nobody. The receipt list still marks them.
+- Both correction mutations already invalidate `qk.notifications`
+  (`production` and `material` groups); the recorder's bell picks it up
+  on its poll.
+
 ## 2026-12-04 — Correcting a mistyped quantity
 
 **What:** the Manager (`stock:adjust`) can fix the quantity on accepted

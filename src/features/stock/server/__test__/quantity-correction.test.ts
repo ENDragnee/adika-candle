@@ -10,6 +10,7 @@ interface Row {
   balanceAfterKg: Prisma.Decimal;
   createdAt: Date;
   originalQuantityKg: Prisma.Decimal | null;
+  createdById?: string;
   correctedAt?: Date | null;
   correctionReason?: string | null;
   note?: string | null;
@@ -19,6 +20,13 @@ interface Row {
 interface StockRow extends Row {
   productId: string;
 }
+interface Notice {
+  userId: string;
+  key: string;
+  title: string;
+  description: string;
+}
+
 interface MaterialRow extends Row {
   materialId: string;
   stockEntryId?: string | null;
@@ -32,6 +40,7 @@ const store = {
   materialBalance: new Map<string, Prisma.Decimal>(),
   stock: [] as StockRow[],
   material: [] as MaterialRow[],
+  notices: [] as Notice[],
 };
 
 type Increment = { balanceAfterKg: { increment: Prisma.Decimal } };
@@ -68,6 +77,11 @@ function ApplyUpdate<T extends Row>(row: T, data: Record<string, unknown>) {
 const product = { id: "p1", name: "Marel", cartonSize: "NORMAL" as const };
 const wax = { id: "wax", name: "Wax", kind: "GENERAL" as const };
 const pkt = { id: "pkt", name: "Marel pkt", kind: "PACKET" as const };
+// "im" entered the receipts; "u1" (correction.correctedById) corrects.
+const users = [
+  { id: "im", name: "Inventory" },
+  { id: "u1", name: "Manager" },
+];
 
 const fake = {
   stockBalance: {
@@ -188,6 +202,27 @@ const fake = {
       },
     ),
   },
+  // Who entered and who corrected (correction notices).
+  user: {
+    findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+      users.filter((user) => where.id.in.includes(user.id)),
+    ),
+  },
+  notification: {
+    upsert: vi.fn(
+      async ({
+        where,
+        create,
+      }: {
+        where: { userId_key: { userId: string; key: string } };
+        create: { title: string; description: string };
+      }) => {
+        store.notices.push({ ...where.userId_key, ...create });
+      },
+    ),
+    findMany: vi.fn(async () => []),
+    deleteMany: vi.fn(async () => {}),
+  },
   $queryRaw: vi.fn(async () => {
     const run = onLock;
     onLock = null;
@@ -220,6 +255,7 @@ function Seed() {
   store.stock = [
     {
       id: "accept",
+      createdById: "im",
       productId: "p1",
       type: "ACCEPT",
       quantityKg: Kg(50),
@@ -241,6 +277,7 @@ function Seed() {
   store.material = [
     {
       id: "delivery",
+      createdById: "im",
       materialId: "wax",
       type: "RECEIVED",
       quantityKg: D(400),
@@ -288,6 +325,7 @@ const correction = { reason: "Typed 50 instead of 5", correctedById: "u1" };
 beforeEach(() => {
   Seed();
   onLock = null;
+  store.notices = [];
   assertOpen.mockReset();
   assertOpen.mockResolvedValue(undefined);
 });
@@ -612,5 +650,85 @@ describe("CorrectMaterialReceipt", () => {
         ...correction,
       }),
     ).rejects.toMatchObject({ code: "NOT_A_RECEIPT" });
+  });
+});
+
+describe("correction notices", () => {
+  it("tells whoever accepted the stock, linked to the product", async () => {
+    await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+
+    expect(store.notices).toEqual([
+      {
+        userId: "im",
+        key: "correction:PRODUCT:p1:accept",
+        kind: "MESSAGE",
+        type: "info",
+        title: "Manager corrected your 3 Dec receipt of Marel",
+        description: "From 50 crt to 5 crt: Typed 50 instead of 5",
+        readAt: null,
+        clearedAt: null,
+        createdAt: expect.any(Date),
+      },
+    ]);
+  });
+
+  it("tells whoever recorded the delivery", async () => {
+    await CorrectMaterialReceipt({
+      materialId: "wax",
+      entryId: "delivery",
+      quantity: 450,
+      ...correction,
+    });
+
+    expect(store.notices).toHaveLength(1);
+    expect(store.notices[0]).toMatchObject({
+      userId: "im",
+      key: "correction:MATERIAL:wax:delivery",
+      title: "Manager corrected your 3 Dec delivery of Wax",
+      description: "From 400 kg to 450 kg: Typed 50 instead of 5",
+    });
+  });
+
+  it("writes nothing when the recorder corrects their own entry", async () => {
+    await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      reason: correction.reason,
+      correctedById: "im",
+    });
+
+    expect(store.notices).toEqual([]);
+  });
+
+  it("writes nothing when the recorder's account is gone", async () => {
+    const accept = store.stock.find((row) => row.id === "accept");
+    if (accept) accept.createdById = "deleted";
+    await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+
+    expect(store.notices).toEqual([]);
+  });
+
+  it("writes nothing when the correction is refused", async () => {
+    await expect(
+      CorrectMaterialReceipt({
+        materialId: "wax",
+        entryId: "delivery",
+        quantity: 10,
+        ...correction,
+      }),
+    ).rejects.toThrow(DomainError);
+
+    expect(store.notices).toEqual([]);
   });
 });

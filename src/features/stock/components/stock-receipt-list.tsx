@@ -1,6 +1,7 @@
 "use client";
 
 import { ReceivedDateCell } from "@/components/inventory/change-received-date-dialog";
+import { CorrectableQuantityCell } from "@/components/inventory/correct-quantity-dialog";
 import {
   DataTable,
   type DataTableColumn,
@@ -36,7 +37,20 @@ export function StockReceiptList({
     {
       key: "quantity",
       header: "crt",
-      cell: (entry) => FormatPacking(entry.quantityCartons, "CARTON"),
+      // A Manager's correction shows here too, with why, so whoever
+      // entered the figure sees it was changed.
+      cell: (entry) => (
+        <CorrectableQuantityCell
+          text={FormatPacking(entry.quantityCartons, "CARTON")}
+          original={
+            entry.originalQuantityCartons
+              ? FormatPacking(entry.originalQuantityCartons, "CARTON")
+              : null
+          }
+          correctionReason={entry.correctionReason}
+          showReason
+        />
+      ),
       className: "text-right tabular-nums",
     },
     {

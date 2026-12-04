@@ -46,17 +46,26 @@ const TYPE_META: Record<
   success: { icon: CheckCircleIcon, tone: "good" },
 };
 
-// Where an alert leads: the Manager-area detail page when the user has
-// that area's page, otherwise the Inventory list.
-function AlertHref(alert: StockAlertDTO, hrefs: Set<string>): string {
-  if (alert.subject === "PRODUCT") {
+// Where an alert or a correction notice leads: the Manager-area detail
+// page when the user has that area's page, otherwise the Inventory list
+// (where the Inventory Manager's recent receipts are).
+function SubjectHref(
+  subject: "PRODUCT" | "MATERIAL",
+  subjectId: string,
+  hrefs: Set<string>,
+): string {
+  if (subject === "PRODUCT") {
     return hrefs.has("/manager/stock")
-      ? `/manager/stock/${alert.subjectId}`
+      ? `/manager/stock/${subjectId}`
       : "/inventory/stock";
   }
   return hrefs.has("/manager/materials")
-    ? `/manager/materials/${alert.subjectId}`
+    ? `/manager/materials/${subjectId}`
     : "/inventory/materials";
+}
+
+function AlertHref(alert: StockAlertDTO, hrefs: Set<string>): string {
+  return SubjectHref(alert.subject, alert.subjectId, hrefs);
 }
 
 function Amount(alert: StockAlertDTO, value: string): string {
@@ -230,33 +239,58 @@ export function NotificationBell({ navHrefs }: { navHrefs: string[] }) {
                 }
                 const meta = TYPE_META[item.type];
                 const TypeIcon = meta.icon;
+                const body = (
+                  <>
+                    <UnreadDot show={!item.read} />
+                    <TypeIcon
+                      weight="fill"
+                      className="mt-0.5 size-4 shrink-0"
+                      style={{ color: ToneColor(meta.tone) }}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-sm font-medium leading-snug">
+                        {item.title}
+                      </span>
+                      {item.description && (
+                        <span className="text-xs break-words text-muted-foreground">
+                          {item.description}
+                        </span>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {FormatRelative(new Date(item.at))}
+                      </span>
+                    </span>
+                  </>
+                );
+                const rowClass =
+                  "flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none";
                 return (
                   <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={markItemRead}
-                      className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                    >
-                      <UnreadDot show={!item.read} />
-                      <TypeIcon
-                        weight="fill"
-                        className="mt-0.5 size-4 shrink-0"
-                        style={{ color: ToneColor(meta.tone) }}
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-sm font-medium leading-snug">
-                          {item.title}
-                        </span>
-                        {item.description && (
-                          <span className="text-xs break-words text-muted-foreground">
-                            {item.description}
-                          </span>
+                    {item.link ? (
+                      // A correction notice: opens the corrected item.
+                      <Link
+                        href={SubjectHref(
+                          item.link.subject,
+                          item.link.subjectId,
+                          hrefs,
                         )}
-                        <span className="text-xs text-muted-foreground">
-                          {FormatRelative(new Date(item.at))}
-                        </span>
-                      </span>
-                    </button>
+                        onClick={() => {
+                          markItemRead();
+                          setOpen(false);
+                        }}
+                        className={rowClass}
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={markItemRead}
+                        className={rowClass}
+                      >
+                        {body}
+                      </button>
+                    )}
                   </li>
                 );
               })}

@@ -110,6 +110,13 @@ list order. Run `pnpm db:push` and `pnpm db:seed` (links pre-2026-12-02
 accepts to their wax; an accept still unlinked returns
 `waxCorrected: false` and only its stock moves). See DECISIONS,
 "Correcting a mistyped quantity".
+Whoever recorded the entry sees it: the Inventory Manager's receipt lists
+show "Corrected · first entered as X" and the reason, and a correction
+by someone else writes them a bell message inside the correction's
+transaction (`NotifyRecorderOfCorrection`,
+`src/features/notifications/server/correction-notice.ts`; key
+`correction:<PRODUCT|MATERIAL>:<id>:<entryId>`, which the bell turns into a
+link). See DECISIONS, "Correction notices".
 
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock

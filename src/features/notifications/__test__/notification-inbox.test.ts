@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { AlertKey, ToastKey } from "../notification-keys";
+import {
+  AlertKey,
+  CorrectionKey,
+  CorrectionSubjectOf,
+  ToastKey,
+} from "../notification-keys";
 import {
   BuildInbox,
   DiffAlertKeys,
@@ -136,5 +141,40 @@ describe("BuildInbox", () => {
       ],
     );
     expect(inbox.items.map((item) => item.id)).toEqual(["out", "low"]);
+  });
+});
+
+describe("correction notices", () => {
+  it("keys a notice by entry and reads back what it is about", () => {
+    const key = CorrectionKey("MATERIAL", "wax", "entry1");
+    expect(key).toBe("correction:MATERIAL:wax:entry1");
+    expect(CorrectionSubjectOf(key)).toEqual({
+      subject: "MATERIAL",
+      subjectId: "wax",
+    });
+  });
+
+  it("has no link for other keys", () => {
+    expect(CorrectionSubjectOf("toast:Saved")).toBeNull();
+    expect(CorrectionSubjectOf("correction:OTHER:x:y")).toBeNull();
+    expect(CorrectionSubjectOf("correction:PRODUCT:")).toBeNull();
+  });
+
+  it("links a correction message in the inbox, not a toast", () => {
+    const inbox = BuildInbox(
+      [],
+      [
+        Row(
+          "n1",
+          "MESSAGE",
+          "correction:PRODUCT:p1:e1",
+          "2026-12-04T08:00:00Z",
+        ),
+        Row("n2", "MESSAGE", "toast:Saved", "2026-12-04T07:00:00Z"),
+      ],
+    );
+    expect(
+      inbox.items.map((item) => (item.kind === "MESSAGE" ? item.link : null)),
+    ).toEqual([{ subject: "PRODUCT", subjectId: "p1" }, null]);
   });
 });

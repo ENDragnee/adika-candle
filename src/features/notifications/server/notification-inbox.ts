@@ -1,13 +1,15 @@
-import type { NotificationKind } from "@/generated/prisma/client";
+import type { NotificationKind, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   AlertKey,
+  CorrectionSubjectOf,
   MESSAGE_TYPES,
   type MessageType,
 } from "../notification-keys";
 import { CompareLatestFirst } from "../notification-order";
 import type {
   InboxDTO,
+  MessageInput,
   NotificationDTO,
   RecordMessageInput,
 } from "../validators/notification.schema";
@@ -82,6 +84,7 @@ export function BuildInbox(
         title: row.title ?? "",
         description: row.description,
         at: row.createdAt.toISOString(),
+        link: CorrectionSubjectOf(row.key),
       });
     }
   }
@@ -137,9 +140,20 @@ export async function LoadInbox(
   return BuildInbox(alerts, rows);
 }
 
-// Records a toast. A repeat of the same key moves back to the top,
-// unread, even if it was cleared. Keeps the newest MAX_MESSAGES.
+// Records a toast the user was shown.
 export async function RecordMessage(userId: string, input: RecordMessageInput) {
+  await WriteMessage(prisma, userId, input);
+}
+
+// Writes a message row. A repeat of the same key moves back to the top,
+// unread, even if it was cleared. Keeps the newest MAX_MESSAGES. Takes
+// the transaction when the message is part of a change (a correction
+// notice), so it is written only if the change is.
+export async function WriteMessage(
+  db: Prisma.TransactionClient,
+  userId: string,
+  input: MessageInput,
+) {
   const fields = {
     type: input.type,
     title: input.title,
@@ -148,19 +162,19 @@ export async function RecordMessage(userId: string, input: RecordMessageInput) {
     clearedAt: null,
     createdAt: new Date(),
   };
-  await prisma.notification.upsert({
+  await db.notification.upsert({
     where: { userId_key: { userId, key: input.key } },
     create: { userId, kind: "MESSAGE", key: input.key, ...fields },
     update: fields,
   });
-  const stale = await prisma.notification.findMany({
+  const stale = await db.notification.findMany({
     where: { userId, kind: "MESSAGE" },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: MAX_MESSAGES,
     select: { id: true },
   });
   if (stale.length > 0) {
-    await prisma.notification.deleteMany({
+    await db.notification.deleteMany({
       where: { id: { in: stale.map((row) => row.id) } },
     });
   }
