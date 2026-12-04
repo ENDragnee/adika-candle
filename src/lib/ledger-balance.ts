@@ -54,3 +54,46 @@ export async function ApplyLoanDelta(
   });
   return account.balance;
 }
+
+// A quantity correction (docs/DECISIONS.md, "Correcting a mistyped
+// quantity") shifts the cached balance without moving anything, so it
+// must not bump `updatedAt`: that is "Last movement" on the lists and
+// detail pages, and the time the bell's stock alerts sort by. Prisma's
+// `@updatedAt` sets it on every update/upsert, so this is raw SQL: still
+// one atomic `SET col = col + delta`. The row always exists (the entry
+// being corrected created it). Returns the balance after.
+async function ShiftBalanceQuietly(
+  rows: Promise<{ quantityKg: Prisma.Decimal }[]>,
+): Promise<Prisma.Decimal> {
+  const [row] = await rows;
+  if (!row) throw new Error("Balance row missing for a corrected entry");
+  return row.quantityKg;
+}
+
+export function CorrectStockBalance(
+  tx: Tx,
+  productId: string,
+  deltaKg: Prisma.Decimal,
+): Promise<Prisma.Decimal> {
+  return ShiftBalanceQuietly(
+    tx.$queryRaw<{ quantityKg: Prisma.Decimal }[]>`
+      UPDATE stock_balance SET "quantityKg" = "quantityKg" + ${deltaKg.toString()}::numeric
+      WHERE "productId" = ${productId}
+      RETURNING "quantityKg"
+    `,
+  );
+}
+
+export function CorrectMaterialBalance(
+  tx: Tx,
+  materialId: string,
+  deltaKg: Prisma.Decimal,
+): Promise<Prisma.Decimal> {
+  return ShiftBalanceQuietly(
+    tx.$queryRaw<{ quantityKg: Prisma.Decimal }[]>`
+      UPDATE raw_material_balance SET "quantityKg" = "quantityKg" + ${deltaKg.toString()}::numeric
+      WHERE "materialId" = ${materialId}
+      RETURNING "quantityKg"
+    `,
+  );
+}

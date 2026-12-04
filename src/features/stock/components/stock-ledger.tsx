@@ -5,6 +5,7 @@ import {
   CorrectableQuantityCell,
   CorrectQuantityDialog,
 } from "@/components/inventory/correct-quantity-dialog";
+import type { CorrectionBalanceInput } from "@/components/inventory/correction-balance";
 import {
   DataTable,
   type DataTableColumn,
@@ -93,6 +94,7 @@ function BuildColumns(
                     FormatPacking(value, "CARTON", options)
                   }
                   extraNote="The wax it used is corrected too."
+                  balance={correct.balance}
                   onSubmit={(input) => correct.run(entry.id, input)}
                   isPending={correct.isPending}
                 />
@@ -177,19 +179,24 @@ type ChangeDate = {
 type Correct = {
   run: (entryId: string, input: CorrectQuantityInput) => Promise<unknown>;
   isPending: boolean;
+  // On hand now, for the dialog's below-zero warning.
+  balance?: CorrectionBalanceInput;
 };
 
 // `canChangeDate` (stock:accept): accepted rows get a button to correct
 // the day the stock came in. `canCorrect` (stock:adjust): they also get a
-// button to fix a mistyped quantity.
+// button to fix a mistyped quantity; `balance` (on hand now, in crt)
+// lets it warn when the fix leaves stock below 0.
 export function StockLedger({
   productId,
   canChangeDate,
   canCorrect = false,
+  balance,
 }: {
   productId: string;
   canChangeDate: boolean;
   canCorrect?: boolean;
+  balance?: CorrectionBalanceInput;
 }) {
   const pager = usePagination();
   const { data: result, isLoading } = useProductLedger(productId, pager.params);
@@ -212,6 +219,7 @@ export function StockLedger({
           run: (entryId, input) =>
             correctQuantity.mutateAsync({ productId, entryId, input }),
           isPending: correctQuantity.isPending,
+          balance,
         }
       : null,
   );

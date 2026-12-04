@@ -223,12 +223,28 @@ const fake = {
     findMany: vi.fn(async () => []),
     deleteMany: vi.fn(async () => {}),
   },
-  $queryRaw: vi.fn(async () => {
-    const run = onLock;
-    onLock = null;
-    run?.();
-    return [];
-  }),
+  // The row lock (SELECT … FOR UPDATE), and the corrections' balance
+  // shift (UPDATE … RETURNING, which leaves updatedAt alone).
+  $queryRaw: vi.fn(
+    async (strings: TemplateStringsArray, ...values: string[]) => {
+      const sql = strings.join("?");
+      const table = sql.includes("UPDATE stock_balance")
+        ? store.stockBalance
+        : sql.includes("UPDATE raw_material_balance")
+          ? store.materialBalance
+          : null;
+      if (table) {
+        const [delta, id] = values;
+        const next = (table.get(id) ?? D(0)).plus(D(delta));
+        table.set(id, next);
+        return [{ quantityKg: next }];
+      }
+      const run = onLock;
+      onLock = null;
+      run?.();
+      return [];
+    },
+  ),
   $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(fake)),
 };
 
@@ -355,6 +371,25 @@ describe("CorrectStockQuantity", () => {
     expect(store.materialBalance.get("wax")?.toString()).toBe("365");
     // Other materials are untouched.
     expect(store.materialBalance.get("pkt")?.toString()).toBe("540");
+  });
+
+  it("shifts the balances without touching updatedAt (Last movement)", async () => {
+    fake.stockBalance.upsert.mockClear();
+    fake.rawMaterialBalance.upsert.mockClear();
+    await CorrectStockQuantity({
+      productId: "p1",
+      entryId: "accept",
+      cartons: 5,
+      ...correction,
+    });
+    // upsert would bump @updatedAt; the raw UPDATE leaves it alone.
+    expect(fake.stockBalance.upsert).not.toHaveBeenCalled();
+    expect(fake.rawMaterialBalance.upsert).not.toHaveBeenCalled();
+    const sql = fake.$queryRaw.mock.calls.map(([strings]) => strings.join("?"));
+    expect(sql.some((text) => text.includes("UPDATE stock_balance"))).toBe(
+      true,
+    );
+    expect(sql.every((text) => !text.includes("updatedAt"))).toBe(true);
   });
 
   it("keeps the first figure entered across two corrections", async () => {

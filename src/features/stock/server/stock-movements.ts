@@ -15,7 +15,7 @@ import {
 } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { CartonsString, KgFromCartons } from "@/lib/carton-decimal";
-import { ApplyStockDelta } from "@/lib/ledger-balance";
+import { ApplyStockDelta, CorrectStockBalance } from "@/lib/ledger-balance";
 import { FormatPacking, KG_PER_CARTON } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { EffectiveDate } from "@/lib/received-date";
@@ -230,7 +230,7 @@ export async function CorrectStockQuantity(input: {
       );
     }
 
-    await ApplyStockDelta(tx, entry.productId, delta);
+    await CorrectStockBalance(tx, entry.productId, delta);
     await tx.stockLedgerEntry.updateMany({
       where: { productId: entry.productId, ...LaterThan(entry) },
       data: { balanceAfterKg: { increment: delta } },

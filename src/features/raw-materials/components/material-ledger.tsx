@@ -5,6 +5,7 @@ import {
   CorrectableQuantityCell,
   CorrectQuantityDialog,
 } from "@/components/inventory/correct-quantity-dialog";
+import type { CorrectionBalanceInput } from "@/components/inventory/correction-balance";
 import {
   DataTable,
   type DataTableColumn,
@@ -39,6 +40,8 @@ type ChangeDate = {
 type Correct = {
   run: (entryId: string, input: CorrectQuantityInput) => Promise<unknown>;
   isPending: boolean;
+  // On hand now, for the dialog's below-zero warning.
+  balance?: CorrectionBalanceInput;
 };
 
 function BuildColumns(
@@ -111,6 +114,8 @@ function BuildColumns(
                 format={(value, options) =>
                   FormatMaterialQuantity(value, kind, options)
                 }
+                balance={correct.balance}
+                belowZero="refuse"
                 onSubmit={(input) => correct.run(entry.id, input)}
                 isPending={correct.isPending}
               />
@@ -195,11 +200,15 @@ export function MaterialLedger({
   kind,
   canChangeDate,
   canCorrect = false,
+  balance,
 }: {
   materialId: string;
   kind: RawMaterialKind;
   canChangeDate: boolean;
   canCorrect?: boolean;
+  // On hand now, in the material's unit: the correct dialog says before
+  // saving when a delivery can't be lowered that far.
+  balance?: CorrectionBalanceInput;
 }) {
   const pager = usePagination();
   const { data: result, isLoading } = useMaterialLedger(
@@ -226,6 +235,7 @@ export function MaterialLedger({
           run: (entryId, input) =>
             correctQuantity.mutateAsync({ materialId, entryId, input }),
           isPending: correctQuantity.isPending,
+          balance,
         }
       : null,
   );
