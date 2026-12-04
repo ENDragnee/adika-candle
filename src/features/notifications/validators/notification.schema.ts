@@ -20,6 +20,13 @@ export const NotificationSchema = z.discriminatedUnion("kind", [
     description: z.string().nullable(),
     // When it showed (ISO).
     at: z.string(),
+    // A correction notice's product or material: the bell links to it.
+    link: z
+      .object({
+        subject: z.enum(["PRODUCT", "MATERIAL"]),
+        subjectId: z.string(),
+      })
+      .nullable(),
   }),
 ]);
 
@@ -42,6 +49,10 @@ export const RecordMessageInputSchema = z.object({
 });
 
 export type RecordMessageInput = z.infer<typeof RecordMessageInputSchema>;
+
+// A message row as the server writes it: a toast, or a notice the server
+// raises itself (a correction, keyed "correction:…").
+export type MessageInput = Omit<RecordMessageInput, "key"> & { key: string };
 
 // Which rows to mark read or clear: the ones the bell is showing, so an
 // alert that appeared after it rendered is never cleared unseen.

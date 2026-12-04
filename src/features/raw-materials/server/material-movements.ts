@@ -1,3 +1,4 @@
+import { NotifyRecorderOfCorrection } from "@/features/notifications/server/correction-notice";
 import {
   AssertEntryPeriodOpen,
   ResolveReceivedAt,
@@ -574,6 +575,22 @@ export async function CorrectMaterialReceipt(input: {
         "MATERIAL_ALREADY_USED",
       );
     }
+    await NotifyRecorderOfCorrection(tx, {
+      subject: "MATERIAL",
+      subjectId: entry.materialId,
+      entryId: entry.id,
+      recordedById: entry.createdById,
+      correctedById: input.correctedById,
+      itemName: entry.material.name,
+      noun: "delivery",
+      receivedOn: EffectiveDate(entry),
+      from: FormatMaterialQuantity(
+        entry.quantityKg.toString(),
+        entry.material.kind,
+      ),
+      to: FormatMaterialQuantity(quantity.toString(), entry.material.kind),
+      reason: input.reason,
+    });
     return { previousQuantity: entry.quantityKg, entry: result.entry };
   });
 }

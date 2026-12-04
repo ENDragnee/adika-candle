@@ -165,18 +165,22 @@ export function CorrectQuantityDialog({
 
 // A history row's quantity: the corrected figure, with "first entered as
 // …" under it once it has been corrected (the reason on hover), and the
-// correct button when the viewer may fix it.
+// correct button when the viewer may fix it. `showReason` prints the
+// reason under it too, for whoever entered the figure (the Inventory
+// Manager's receipts) and for phones, where there is no hover.
 export function CorrectableQuantityCell({
   text,
   original,
   correctionReason,
   dialog,
+  showReason = false,
 }: {
   text: string;
   // What was first entered, formatted; null if never corrected.
   original: string | null;
   correctionReason: string | null;
   dialog?: ReactNode;
+  showReason?: boolean;
 }) {
   return (
     <span className="inline-flex flex-col items-end">
@@ -190,6 +194,11 @@ export function CorrectableQuantityCell({
           title={correctionReason ?? undefined}
         >
           Corrected · first entered as {original}
+        </span>
+      )}
+      {original && showReason && correctionReason && (
+        <span className="max-w-64 text-right text-xs break-words text-muted-foreground">
+          {correctionReason}
         </span>
       )}
     </span>

@@ -1,3 +1,4 @@
+import { NotifyRecorderOfCorrection } from "@/features/notifications/server/correction-notice";
 import {
   ConsumeWaxForProduction,
   CorrectionFields,
@@ -13,9 +14,9 @@ import {
   ResolveReceivedAt,
 } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
-import { KgFromCartons } from "@/lib/carton-decimal";
+import { CartonsString, KgFromCartons } from "@/lib/carton-decimal";
 import { ApplyStockDelta } from "@/lib/ledger-balance";
-import { KG_PER_CARTON } from "@/lib/packing";
+import { FormatPacking, KG_PER_CARTON } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { EffectiveDate } from "@/lib/received-date";
 import { DomainError } from "@/lib/server/domain-error";
@@ -273,6 +274,22 @@ export async function CorrectStockQuantity(input: {
         }
       }
     }
+    await NotifyRecorderOfCorrection(tx, {
+      subject: "PRODUCT",
+      subjectId: entry.productId,
+      entryId: entry.id,
+      recordedById: entry.createdById,
+      correctedById: input.correctedById,
+      itemName: entry.product.name,
+      noun: "receipt",
+      receivedOn: EffectiveDate(entry),
+      from: FormatPacking(
+        CartonsString(entry.quantityKg, entry.product.cartonSize),
+        "CARTON",
+      ),
+      to: FormatPacking(cartons.toString(), "CARTON"),
+      reason: input.reason,
+    });
     return {
       previousQuantityKg: entry.quantityKg,
       entry: corrected,
