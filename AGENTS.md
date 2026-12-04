@@ -103,8 +103,13 @@ and `…/raw-materials/[id]/ledger/[entryId]/quantity` (`CorrectStockQuantity`,
 `CorrectMaterialReceipt`). The entry changes in place, every later
 `balanceAfterKg` shifts, and accepted stock's wax follows. Rows keep
 `originalQuantityKg` / `correctionReason`. Closed periods refuse it. Use a
-stock count for a shelf that disagrees. Run `pnpm db:push`. See
-DECISIONS, "Correcting a mistyped quantity".
+stock count for a shelf that disagrees. Corrections lock the balance row,
+then read the entry inside the transaction. "Later" rows are those after
+it in (`createdAt`, `id`) order (`LaterThan`), which is also the ledger
+list order. Run `pnpm db:push` and `pnpm db:seed` (links pre-2026-12-02
+accepts to their wax; an accept still unlinked returns
+`waxCorrected: false` and only its stock moves). See DECISIONS,
+"Correcting a mistyped quantity".
 
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock

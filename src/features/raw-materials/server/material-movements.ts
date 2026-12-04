@@ -448,16 +448,30 @@ export function CorrectionFields(
   };
 }
 
+// The ledger rows after `entry` in ledger order, (createdAt, id): later
+// createdAt, or the same createdAt and a greater id. A row written in the
+// same millisecond still counts as after it, so its balanceAfterKg moves
+// too. The ledger lists order by the same pair, so what is shifted is what
+// is shown below the entry.
+export function LaterThan(entry: { id: string; createdAt: Date }) {
+  return {
+    OR: [
+      { createdAt: { gt: entry.createdAt } },
+      { createdAt: entry.createdAt, id: { gt: entry.id } },
+    ],
+  };
+}
+
 // Rewrites one material entry's quantity in place (a quantity correction,
 // 2026-12-04 — see docs/DECISIONS.md, "Correcting a mistyped quantity").
 // `balanceDelta` is what the correction does to the balance: + for more
 // received or less used, − otherwise. The balance moves first (atomic
 // increment, which holds the balance row until the transaction ends, so
 // no other write can land in between), then this entry's and every later
-// entry's balanceAfterKg move by the same amount, so the history still
-// reads in sequence. originalQuantityKg keeps the first figure entered.
-// Returns the updated entry and the new balance; the caller decides
-// whether a negative balance is refused.
+// entry's (LaterThan) balanceAfterKg move by the same amount, so the
+// history still reads in sequence. originalQuantityKg keeps the first
+// figure entered. Returns the updated entry and the new balance; the
+// caller decides whether a negative balance is refused.
 export async function RewriteMaterialEntryQuantity(
   tx: Tx,
   entry: {
@@ -479,7 +493,7 @@ export async function RewriteMaterialEntryQuantity(
     balanceDelta,
   );
   await tx.rawMaterialLedgerEntry.updateMany({
-    where: { materialId: entry.materialId, createdAt: { gt: entry.createdAt } },
+    where: { materialId: entry.materialId, ...LaterThan(entry) },
     data: { balanceAfterKg: { increment: balanceDelta } },
   });
   const updated = await tx.rawMaterialLedgerEntry.update({
@@ -499,7 +513,10 @@ export async function RewriteMaterialEntryQuantity(
 // the right quantity and the balance moves by the difference. Lowering it
 // is refused when the material has already been used past what is left
 // (MATERIAL_ALREADY_USED) — then the shelf disagrees with more than one
-// entry, and a stock count is the right fix. Returns the entry before and
+// entry, and a stock count is the right fix. The balance row is locked
+// first and the entry read after the lock, so two corrections of one
+// delivery run one after the other and the second works out its
+// difference from what the first left. Returns the entry before and
 // after, for the activity log.
 export async function CorrectMaterialReceipt(input: {
   materialId: string;
@@ -508,33 +525,36 @@ export async function CorrectMaterialReceipt(input: {
   reason: string;
   correctedById: string;
 }) {
-  const entry = await prisma.rawMaterialLedgerEntry.findUnique({
-    where: { id: input.entryId },
-    include: { material: true },
-  });
-  if (!entry || entry.materialId !== input.materialId) {
-    throw new DomainError("Entry not found", 404, "NOT_FOUND");
-  }
-  if (entry.type !== "RECEIVED") {
-    throw new DomainError(
-      "Only a delivery's quantity can be corrected. Use a stock count for anything else",
-      400,
-      "NOT_A_RECEIPT",
-    );
-  }
-  AssertWholeForKind(entry.material, input.quantity);
-  await AssertEntryPeriodOpen(EffectiveDate(entry));
-  const quantity = new Prisma.Decimal(input.quantity);
-  const delta = quantity.minus(entry.quantityKg);
-  if (delta.isZero()) {
-    throw new DomainError(
-      "That's the quantity already recorded",
-      400,
-      "NO_CHANGE",
-    );
-  }
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT id FROM raw_material_balance WHERE "materialId" = ${input.materialId} FOR UPDATE
+    `;
+    const entry = await tx.rawMaterialLedgerEntry.findUnique({
+      where: { id: input.entryId },
+      include: { material: true },
+    });
+    if (!entry || entry.materialId !== input.materialId) {
+      throw new DomainError("Entry not found", 404, "NOT_FOUND");
+    }
+    if (entry.type !== "RECEIVED") {
+      throw new DomainError(
+        "Only a delivery's quantity can be corrected. Use a stock count for anything else",
+        400,
+        "NOT_A_RECEIPT",
+      );
+    }
+    AssertWholeForKind(entry.material, input.quantity);
+    await AssertEntryPeriodOpen(EffectiveDate(entry));
+    const quantity = new Prisma.Decimal(input.quantity);
+    const delta = quantity.minus(entry.quantityKg);
+    if (delta.isZero()) {
+      throw new DomainError(
+        "That's the quantity already recorded",
+        400,
+        "NO_CHANGE",
+      );
+    }
 
-  const updated = await prisma.$transaction(async (tx) => {
     const result = await RewriteMaterialEntryQuantity(
       tx,
       entry,
@@ -554,7 +574,6 @@ export async function CorrectMaterialReceipt(input: {
         "MATERIAL_ALREADY_USED",
       );
     }
-    return result.entry;
+    return { previousQuantity: entry.quantityKg, entry: result.entry };
   });
-  return { previousQuantity: entry.quantityKg, entry: updated };
 }

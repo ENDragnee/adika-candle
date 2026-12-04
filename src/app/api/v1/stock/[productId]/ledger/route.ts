@@ -27,7 +27,8 @@ export const GET = CreateApiRoute<PaginationQuery, Params>({
     const [entries, total] = await Promise.all([
       prisma.stockLedgerEntry.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        // Ledger order is (createdAt, id): see LaterThan.
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         include: WITH_CARTON_SIZE_INCLUDE,
         ...ToSkipTake(query),
       }),
