@@ -313,6 +313,66 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     },
   },
   {
+    id: "correcting-quantities",
+    title: "Correcting a Mistyped Quantity",
+    category: "Finished Goods",
+    badge: "Corrections",
+    // Managers correct; whoever accepts stock or records deliveries sees
+    // the mark on their receipts and gets the bell message.
+    requiredPermissions: [
+      "stock:adjust",
+      "stock:accept",
+      "raw-material:record",
+    ],
+    summary:
+      "Fix a number that was typed wrong on accepted stock or a material delivery, in place, with the pencil button on the history row.",
+    overview:
+      "When accepted stock or a delivery was entered with the wrong number (50 crt typed for 5), a Manager fixes that entry itself instead of adding a stock count. The entry takes the right figure, the balance and every later row's 'balance after' move by the difference, and for accepted stock the wax it used moves too. Reports then count what really came in on the day it came in. The first figure entered stays on the row and in the activity log, so nothing is lost.",
+    keyRules: [
+      "Pencil or stock count: use the pencil when the number was typed wrong. Use a stock count when the shelf doesn't match the records (breakage, loss, counting).",
+      "What moves: the entry, the balance on hand, the 'balance after' of every later row and, for accepted stock, the wax it used. Nothing is added to the history.",
+      "The mark: a corrected row reads 'Corrected · first entered as …', with the reason on hover (and underneath on the receipt lists).",
+      "Only accepted stock and deliveries: a wrong sale is voided and recorded again; anything else is a stock count.",
+      "Closed periods: an entry dated in a closed period can't be corrected.",
+      "Below zero: lowering accepted stock may leave it below 0 when some was already sold; the dialog warns first and it still saves. A delivery can't be lowered below what is left (it was already used): record a stock count instead.",
+      "More crt need the wax: raising accepted stock is refused when the wax can't cover it, like accepting stock.",
+      "The recorder is told: whoever entered the figure gets a bell message with the old and new figure and the reason, unless they corrected it themselves.",
+      "Last movement doesn't change: a correction fixes a figure, nothing moves, so 'Last movement' keeps the time of the last real movement.",
+    ],
+    stepByStep: [
+      {
+        step: 1,
+        title: "Find the entry",
+        instruction:
+          "Open the product's stock page (or the material's page) and find the accepted stock or delivery in the History table.",
+      },
+      {
+        step: 2,
+        title: "Click the pencil",
+        instruction:
+          "Click the pencil next to the quantity. Enter the right quantity (crt for stock, the material's unit for a delivery) and what was wrong.",
+      },
+      {
+        step: 3,
+        title: "Check the balance change and save",
+        instruction:
+          "The dialog shows how much the balance moves and warns when it would go below 0. Click 'Save correction' (or 'Save anyway').",
+      },
+    ],
+    practicalExample: {
+      title: "50 crt typed instead of 5",
+      scenario:
+        "The Inventory Manager accepted 50 crt of Marel in the morning; only 5 came in. 4 crt were sold since.",
+      steps: [
+        "The Manager opens Marel's stock page and clicks the pencil on the 50 crt row.",
+        "They enter 5 and 'Typed 50 instead of 5'. The dialog shows a balance change of −45 crt.",
+        "On save, the row reads 5 crt with 'Corrected · first entered as 50 crt', the later sale rows move down by 45 crt, and 315 kg of wax goes back on the wax balance.",
+      ],
+      result:
+        "Marel shows 1 crt on hand, Analytics → Production counts 5 crt for the morning, and the Inventory Manager gets a bell message about the change.",
+    },
+  },
+  {
     id: "pricing-and-costing",
     title: "Product Pricing, Unit Costing & Profit Margins",
     category: "Pricing & Costing",

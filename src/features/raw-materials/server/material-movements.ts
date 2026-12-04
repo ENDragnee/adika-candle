@@ -4,7 +4,10 @@ import {
   ResolveReceivedAt,
 } from "@/features/system/server/period-lock";
 import { Prisma, type RawMaterialKind } from "@/generated/prisma/client";
-import { ApplyMaterialDelta } from "@/lib/ledger-balance";
+import {
+  ApplyMaterialDelta,
+  CorrectMaterialBalance,
+} from "@/lib/ledger-balance";
 import { type PackagingKind, WAX_MATERIAL_NAME } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { EffectiveDate } from "@/lib/received-date";
@@ -488,7 +491,9 @@ export async function RewriteMaterialEntryQuantity(
   // A new note, when the old one quotes the old quantity.
   note?: string,
 ) {
-  const balanceAfter = await ApplyMaterialDelta(
+  // Not ApplyMaterialDelta: a correction is not a movement, so it leaves
+  // the balance's updatedAt ("Last movement") alone.
+  const balanceAfter = await CorrectMaterialBalance(
     tx,
     entry.materialId,
     balanceDelta,

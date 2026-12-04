@@ -174,7 +174,8 @@ export function LegendContent() {
         <p className="text-sm text-muted-foreground">
           Finished goods and raw materials each keep a running balance plus a
           history of every movement that produced it. A history entry is never
-          edited or deleted — corrections are new entries.
+          deleted, and a stock count is a new entry. The one exception is a
+          mistyped quantity, fixed on the entry itself (see 5).
         </p>
         <div className="divide-y divide-border overflow-hidden rounded-xl ring-1 ring-foreground/10">
           <DefinitionRow
@@ -227,9 +228,50 @@ export function LegendContent() {
         </div>
       </section>
 
+      <section id="corrections" className="flex flex-col gap-3">
+        <h2 className="text-base font-semibold text-foreground">
+          5. Correcting a mistyped quantity
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          A Manager can fix the quantity on accepted stock or a delivery with
+          the pencil button next to it in the History table.
+        </p>
+        <div className="divide-y divide-border overflow-hidden rounded-xl ring-1 ring-foreground/10">
+          <DefinitionRow term="Pencil or stock count">
+            Use the pencil when the number was typed wrong (50 crt for 5). Use a
+            stock count when the shelf doesn&apos;t match the records: breakage,
+            loss, a recount.
+          </DefinitionRow>
+          <DefinitionRow term="What moves">
+            The entry takes the right figure. The balance on hand and the
+            &quot;balance after&quot; of every later row move by the difference,
+            and for accepted stock so does the wax it used. Nothing is added to
+            the history, and &quot;Last movement&quot; stays at the last real
+            movement.
+          </DefinitionRow>
+          <DefinitionRow term="Corrected · first entered as …">
+            The row was corrected. It shows the figure first entered; the reason
+            shows on hover, and underneath it on the receipt lists.
+          </DefinitionRow>
+          <DefinitionRow term="Below zero">
+            Lowering accepted stock can leave it below 0 when some was already
+            sold: the dialog warns first, and it still saves. A delivery
+            can&apos;t be lowered below what is left, because it was already
+            used: record a stock count instead.
+          </DefinitionRow>
+          <DefinitionRow term="Closed periods">
+            An entry dated in a closed period can&apos;t be corrected.
+          </DefinitionRow>
+          <DefinitionRow term="Who is told">
+            Whoever entered the figure gets a bell message with the old and new
+            figure and the reason, unless they corrected it themselves.
+          </DefinitionRow>
+        </div>
+      </section>
+
       <section id="packing" className="flex flex-col gap-3">
         <h2 className="text-base font-semibold text-foreground">
-          5. crt, pkt and pieces
+          6. crt, pkt and pieces
         </h2>
         <div className="flex flex-col gap-2 text-sm text-muted-foreground">
           <p>
@@ -259,7 +301,7 @@ export function LegendContent() {
 
       <section id="stock-health" className="flex flex-col gap-3">
         <h2 className="text-base font-semibold text-foreground">
-          6. Stock statuses
+          7. Stock statuses
         </h2>
         <p className="text-sm text-muted-foreground">
           Every screen that shows stock (Dashboard, Stock, Products, Analytics →
@@ -299,7 +341,7 @@ export function LegendContent() {
 
       <section id="roles" className="flex flex-col gap-3">
         <h2 className="text-base font-semibold text-foreground">
-          7. Manager vs Inventory Manager
+          8. Manager vs Inventory Manager
         </h2>
         <p className="text-sm text-muted-foreground">
           These are the default roles. A Manager can turn individual features on

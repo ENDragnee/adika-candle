@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilSimpleIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, WarningIcon } from "@phosphor-icons/react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
+import {
+  CorrectionBalanceAfter,
+  type CorrectionBalanceInput,
+} from "./correction-balance";
 
 // Correcting a mistyped quantity (2026-12-04), shared by accepted stock
 // and material deliveries in the Manager's histories. The entry itself
@@ -33,6 +37,8 @@ export function CorrectQuantityDialog({
   unit,
   format,
   extraNote,
+  balance,
+  belowZero = "warn",
   onSubmit,
   isPending,
 }: {
@@ -44,6 +50,14 @@ export function CorrectQuantityDialog({
   format: (value: number, options?: { signed?: boolean }) => string;
   // What else moves with it, e.g. the wax accepted stock used.
   extraNote?: string;
+  // On hand now, in `unit`, with the item's name ("Marel"), when the
+  // page has it loaded: the dialog then says before saving when the
+  // figure typed takes the balance below 0.
+  balance?: CorrectionBalanceInput;
+  // Below 0: "warn" for accepted stock (it saves: the sales after it
+  // really happened), "refuse" for a material delivery (the server
+  // answers MATERIAL_ALREADY_USED; a stock count is the right fix).
+  belowZero?: "warn" | "refuse";
   onSubmit: (input: CorrectQuantityInput) => Promise<unknown>;
   isPending: boolean;
 }) {
@@ -67,10 +81,15 @@ export function CorrectQuantityDialog({
     (!unit.whole || Number.isInteger(value));
   const difference = valid && value !== null ? value - current : null;
   const changed = difference !== null && Math.abs(difference) > 1e-9;
+  const outcome = valid
+    ? CorrectionBalanceAfter(balance?.quantity, current, value)
+    : null;
+  const goesBelowZero = changed && outcome?.belowZero === true;
+  const refused = goesBelowZero && belowZero === "refuse";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || value === null) return;
+    if (!valid || value === null || refused) return;
     await onSubmit({ quantity: value, reason: reason.trim() });
     setOpen(false);
   }
@@ -118,6 +137,30 @@ export function CorrectQuantityDialog({
                 Balance change: {format(difference, { signed: true })}
               </p>
             )}
+            {goesBelowZero && balance && outcome && difference !== null && (
+              <p
+                role="alert"
+                className={
+                  refused
+                    ? "flex items-start gap-1.5 text-xs text-destructive"
+                    : "flex items-start gap-1.5 text-xs text-foreground"
+                }
+              >
+                <WarningIcon
+                  aria-hidden
+                  weight="fill"
+                  className="mt-px size-3.5 shrink-0"
+                  style={
+                    refused
+                      ? undefined
+                      : { color: "var(--color-status-warning)" }
+                  }
+                />
+                {refused
+                  ? `Only ${format(balance.quantity)} of ${balance.itemName} is left, so this delivery can't be lowered by ${format(-difference)}. Record a stock count if the shelf disagrees.`
+                  : `This leaves ${balance.itemName} at ${format(outcome.after)}: some was already sold. Save anyway?`}
+              </p>
+            )}
             {quantity !== "" && !valid && (
               <p className="text-xs text-destructive">
                 {unit.whole
@@ -151,10 +194,14 @@ export function CorrectQuantityDialog({
               type="submit"
               loading={isPending}
               disabled={
-                isPending || !valid || !changed || reason.trim().length < 3
+                isPending ||
+                !valid ||
+                !changed ||
+                refused ||
+                reason.trim().length < 3
               }
             >
-              Save correction
+              {goesBelowZero && !refused ? "Save anyway" : "Save correction"}
             </Button>
           </DialogFooter>
         </form>

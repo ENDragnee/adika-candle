@@ -206,6 +206,10 @@ export function MaterialDetail({
           kind={kind}
           canChangeDate={canChangeDate}
           canCorrect={canAdjust}
+          balance={{
+            quantity: Number(balance.quantityKg),
+            itemName: balance.materialName,
+          }}
         />
       </Section>
     </div>

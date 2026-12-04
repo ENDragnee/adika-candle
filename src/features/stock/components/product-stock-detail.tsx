@@ -163,6 +163,10 @@ export function ProductStockDetail({
           productId={productId}
           canChangeDate={canChangeDate}
           canCorrect={canAdjust}
+          balance={{
+            quantity: Number(balance.quantityCartons),
+            itemName: balance.productName,
+          }}
         />
       </Section>
     </div>

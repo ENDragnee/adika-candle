@@ -117,6 +117,14 @@ transaction (`NotifyRecorderOfCorrection`,
 `src/features/notifications/server/correction-notice.ts`; key
 `correction:<PRODUCT|MATERIAL>:<id>:<entryId>`, which the bell turns into a
 link). See DECISIONS, "Correction notices".
+A correction is not a movement: the balance shifts with
+`CorrectStockBalance` / `CorrectMaterialBalance` (raw SQL, no
+`@updatedAt` bump), so "Last movement" and stock alerts keep the last
+real movement. The dialog gets the balance on hand from the detail
+pages and warns before stock goes below 0 (still saves) or refuses a
+delivery lowered past what is left. Tutorial and Legend (section 5)
+explain the pencil. See DECISIONS, "Corrections leave "Last movement"
+alone".
 
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
