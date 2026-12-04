@@ -21,6 +21,9 @@ import { ROLES } from "@/lib/redirector";
 // — later epics reference these same names rather than inventing new ones.
 const MODULE_PERMISSIONS: Record<string, string[]> = {
   analytics: ["analytics:read"],
+  // Export menus (CSV/PDF) on every list and analytics tab. Not given to
+  // the Inventory Manager: they take no data or metrics out of the app.
+  data: ["data:export"],
   activity: ["activity:read"],
   // product:cost — see costs and anything derived from them (margin,
   // profit). The Inventory Manager doesn't get it: they see prices only.

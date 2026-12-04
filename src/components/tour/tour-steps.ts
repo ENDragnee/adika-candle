@@ -123,7 +123,7 @@ export const TOUR_PAGES: Record<string, TourPageDef> = {
     nav: "Your landing page: today's sales, what needs your attention, stock status and who owes you.",
   },
   "/inventory/dashboard": {
-    nav: "Your landing page: a snapshot of stock and what came in and went out today.",
+    nav: "Your landing page: what's left in stock.",
   },
   "/manager/sales": {
     nav: "Every sale, with filters by day, customer and product, and totals for what you filter to.",

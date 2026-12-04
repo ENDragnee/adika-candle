@@ -19,7 +19,6 @@ import {
   FetchProductLedger,
   FetchStockBalances,
   FetchStockReceipts,
-  FetchStockSummary,
   RecordStockCount,
   type StockBalancesQueryParams,
 } from "../services/stock.service";
@@ -50,13 +49,6 @@ export function useStockBalance(productId: string) {
     queryFn: () => FetchStockBalances({ productId }),
     enabled: Boolean(productId),
     select: SelectFirst,
-  });
-}
-
-export function useStockSummary() {
-  return useQuery({
-    queryKey: qk.stock.summary,
-    queryFn: FetchStockSummary,
   });
 }
 

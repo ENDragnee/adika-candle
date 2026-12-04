@@ -1,5 +1,6 @@
-import { DashboardPageSkeleton } from "@/components/ui/page-skeletons";
+import { ListPageSkeleton } from "@/components/ui/page-skeletons";
 
+// Just the remaining-stock list now — no stat tiles on this dashboard.
 export default function Loading() {
-  return <DashboardPageSkeleton />;
+  return <ListPageSkeleton />;
 }

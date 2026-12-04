@@ -3,6 +3,7 @@ import {
   ChartLineUpIcon,
   ClockCounterClockwiseIcon,
   DevicesIcon,
+  DownloadSimpleIcon,
   FlaskIcon,
   GearSixIcon,
   HandCoinsIcon,
@@ -32,6 +33,7 @@ export interface ModuleLabel {
 
 export const MODULE_LABELS: Record<string, ModuleLabel> = {
   analytics: { label: "Analytics", icon: ChartLineUpIcon },
+  data: { label: "Data export", icon: DownloadSimpleIcon },
   activity: { label: "Activity log", icon: ClockCounterClockwiseIcon },
   product: { label: "Products", icon: PackageIcon },
   category: { label: "Categories", icon: TagIcon },
@@ -52,6 +54,10 @@ export interface PermissionLabel {
 }
 
 export const PERMISSION_LABELS: Record<string, PermissionLabel> = {
+  "data:export": {
+    label: "Export data",
+    description: "Download any list, ledger or analytics report as CSV or PDF.",
+  },
   "analytics:read": {
     label: "View analytics",
     description:

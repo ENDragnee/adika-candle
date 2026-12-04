@@ -7,6 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import { NotifyError } from "@/components/feedback/notify-error";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -43,6 +44,9 @@ export function ExportMenu<T>({
   rows,
 }: ExportMenuProps<T>) {
   const [isExporting, setIsExporting] = useState(false);
+  // Exporting is its own permission (data:export): the Inventory Manager
+  // views lists and dashboards but takes no data or metrics out of the app.
+  const canExport = useHasPermission("data:export");
 
   async function handleExport(format: "csv" | "pdf") {
     setIsExporting(true);
@@ -66,6 +70,8 @@ export function ExportMenu<T>({
       setIsExporting(false);
     }
   }
+
+  if (!canExport) return null;
 
   return (
     <DropdownMenu>

@@ -38,7 +38,6 @@ export const qk = {
     all: ["stock"] as const,
     balancesAll: ["stock", "balances"] as const,
     balances: (params: Params = {}) => ["stock", "balances", params] as const,
-    summary: ["stock", "summary"] as const,
     ledgerAll: ["stock", "ledger"] as const,
     ledger: (productId: string, params: Params = {}) =>
       ["stock", "ledger", productId, params] as const,
