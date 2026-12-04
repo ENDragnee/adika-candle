@@ -56,6 +56,40 @@ and sale units.
 
 ---
 
+## 2026-12-04 — Corrections leave "Last movement" alone
+
+**Decided:** a quantity correction shifts the cached balance with raw SQL
+(`CorrectStockBalance` / `CorrectMaterialBalance` in
+`src/lib/ledger-balance.ts`: `UPDATE … SET "quantityKg" = "quantityKg" +
+Δ … RETURNING`) instead of `ApplyStockDelta` / `ApplyMaterialDelta`, so
+the balance's `updatedAt` is not bumped. That covers the corrected
+product and the wax its accept used. "Last movement" (lists, detail
+pages, exports) and the bell's stock alerts keep the time of the last
+real movement.
+
+**Why:** "Last movement" is the balance's Prisma `@updatedAt`, which
+every `update`/`upsert` sets. A correction fixes a figure; nothing moved,
+so "just now" was misleading.
+
+**Considered:** computing "Last movement" from the newest ledger entry's
+`createdAt` instead. Corrections keep the entry's `createdAt`, so it
+would also be right, but it means a grouped query on every list, detail
+and alert load, and changes what alerts sort by. Passing the old
+`updatedAt` back to Prisma needs a read first and could overwrite a
+newer time written by a movement that commits in between (the wax
+balance is not locked up front). The raw `SET col = col + Δ` stays one
+atomic statement, like the increment it replaces.
+
+**Also:** `CorrectQuantityDialog` takes the balance on hand
+(`balance`, from the detail pages) and works out what the figure typed
+leaves (`CorrectionBalanceAfter`, `correction-balance.ts`, tested).
+Accepted stock going below 0 shows a warning and "Save anyway" (allowed:
+the sales after it happened). A delivery that would go below 0 shows the
+`MATERIAL_ALREADY_USED` message inline and can't be saved
+(`belowZero="refuse"`); the server still checks.
+
+---
+
 ## 2026-12-04 — Correction notices
 
 **What:** when the Manager corrects a quantity, whoever entered it
