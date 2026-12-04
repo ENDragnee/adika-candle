@@ -13,8 +13,8 @@ import { ListSearch } from "@/components/ui/list-search";
 import { type SortOption, SortSelect } from "@/components/ui/sort-select";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatMoney, FormatPercent } from "@/lib/format";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
 import { useProducts } from "../hooks/use-products";
@@ -188,11 +188,7 @@ export function ProductList({ canSeeCost }: { canSeeCost: boolean }) {
           title="Products"
           columns={exportColumns}
           rows={() =>
-            FetchProducts({
-              ...list.params,
-              page: 1,
-              pageSize: MAX_PAGE_SIZE,
-            }).then((page) => page.data)
+            FetchAllPages((page) => FetchProducts({ ...list.params, ...page }))
           }
         />
       </div>

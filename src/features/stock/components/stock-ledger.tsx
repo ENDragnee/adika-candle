@@ -9,9 +9,9 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatDate, FormatDateTime } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { usePagination } from "@/lib/use-pagination";
 import { cn } from "@/lib/utils";
 import {
@@ -169,9 +169,7 @@ export function StockLedger({
           title="Stock history"
           columns={exportColumns}
           rows={() =>
-            FetchProductLedger(productId, { pageSize: MAX_PAGE_SIZE }).then(
-              (result) => result.data,
-            )
+            FetchAllPages((page) => FetchProductLedger(productId, page))
           }
         />
       </div>

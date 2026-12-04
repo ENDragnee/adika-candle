@@ -9,8 +9,8 @@ import {
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatDate, FormatDateTime } from "@/lib/format";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { usePagination } from "@/lib/use-pagination";
 import {
   useChangeMaterialReceivedDate,
@@ -181,9 +181,7 @@ export function MaterialLedger({
           title="Raw material ledger"
           columns={BuildExportColumns(kind)}
           rows={() =>
-            FetchMaterialLedger(materialId, { pageSize: MAX_PAGE_SIZE }).then(
-              (result) => result.data,
-            )
+            FetchAllPages((page) => FetchMaterialLedger(materialId, page))
           }
         />
       </div>

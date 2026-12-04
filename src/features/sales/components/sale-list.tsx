@@ -43,6 +43,7 @@ import {
 import type { ExportColumn } from "@/lib/export/export-column";
 import type { SaleUnitMode } from "@/lib/feature-flags/flags";
 import { useSaleUnitMode } from "@/lib/feature-flags/use-flags";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import {
   FormatDate,
   FormatDateTime,
@@ -555,9 +556,7 @@ export function SaleList({
             title="Sales"
             columns={exportColumns}
             rows={() =>
-              FetchSales({ ...query, pageSize: MAX_PAGE_SIZE }).then(
-                (page) => page.data,
-              )
+              FetchAllPages((page) => FetchSales({ ...query, ...page }))
             }
           />
         </div>

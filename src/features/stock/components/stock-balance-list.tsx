@@ -11,9 +11,9 @@ import { ListSearch } from "@/components/ui/list-search";
 import { type SortOption, SortSelect } from "@/components/ui/sort-select";
 import { BusinessDateKey } from "@/lib/business-time";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatDate, FormatRelative } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
 import { useStockBalances } from "../hooks/use-stock";
@@ -185,11 +185,9 @@ export function StockBalanceList({
           title="Stock balances"
           columns={exportColumns}
           rows={() =>
-            FetchStockBalances({
-              ...list.params,
-              page: 1,
-              pageSize: MAX_PAGE_SIZE,
-            }).then((page) => page.data)
+            FetchAllPages((page) =>
+              FetchStockBalances({ ...list.params, ...page }),
+            )
           }
         />
       </div>
