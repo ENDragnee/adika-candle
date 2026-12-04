@@ -24,7 +24,9 @@ export interface Paginated<T> {
 // Params every paginated hook/service accepts. `pageSize` defaults to 20
 // (browsable lists); dropdown/"need everything" consumers (e.g. a
 // product picker) pass `{ pageSize: MAX_PAGE_SIZE }` instead of adding a
-// second non-paginated fetch path — see docs/DECISIONS.md.
+// second non-paginated fetch path — see docs/DECISIONS.md. That caps at
+// MAX_PAGE_SIZE rows; anything that truly needs every row (exports) uses
+// FetchAllPages (src/lib/fetch-all-pages.ts).
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 

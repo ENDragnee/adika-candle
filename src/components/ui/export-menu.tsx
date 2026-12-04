@@ -6,6 +6,7 @@ import {
   FilePdfIcon,
 } from "@phosphor-icons/react";
 import { useState } from "react";
+import { NotifyError } from "@/components/feedback/notify-error";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import { DownloadBlob } from "@/lib/export/download-blob";
 import type { ExportColumn } from "@/lib/export/export-column";
 import { ToCsv } from "@/lib/export/to-csv";
 import { ToPdf } from "@/lib/export/to-pdf";
+import { TooManyRowsError } from "@/lib/fetch-all-pages";
 
 interface ExportMenuProps<T> {
   // Base filename, no extension — ".csv"/".pdf" is appended per format.
@@ -28,7 +30,9 @@ interface ExportMenuProps<T> {
   // each tab's full, unpaginated result set up front) or a lazy fetch-all
   // callback for a paginated list, called only when the user actually
   // picks a format — not on every render, and not the current page's 20
-  // rows, which would make "export" nearly useless for reporting.
+  // rows, which would make "export" nearly useless for reporting. Build
+  // the callback with FetchAllPages (src/lib/fetch-all-pages.ts): one
+  // request at MAX_PAGE_SIZE stops at 100 rows.
   rows: T[] | (() => Promise<T[]>);
 }
 
@@ -53,6 +57,11 @@ export function ExportMenu<T>({
       } else {
         ToPdf(title ?? filename, columns, data, `${filename}.pdf`);
       }
+    } catch (error) {
+      NotifyError(
+        error,
+        error instanceof TooManyRowsError ? error.message : "Export failed",
+      );
     } finally {
       setIsExporting(false);
     }

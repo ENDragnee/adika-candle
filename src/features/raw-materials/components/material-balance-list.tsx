@@ -16,8 +16,8 @@ import { StockStatusBadge } from "@/features/stock/components/stock-status-badge
 import { NeedsStockAttention } from "@/features/stock/stock-status";
 import { BusinessDateKey } from "@/lib/business-time";
 import type { ExportColumn } from "@/lib/export/export-column";
+import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatDate, FormatRelative } from "@/lib/format";
-import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
 import { useRawMaterialBalances } from "../hooks/use-raw-materials";
@@ -232,11 +232,9 @@ export function MaterialBalanceList({
           title="Raw material balances"
           columns={exportColumns}
           rows={() =>
-            FetchRawMaterialBalances({
-              ...params,
-              page: 1,
-              pageSize: MAX_PAGE_SIZE,
-            }).then((page) => page.data)
+            FetchAllPages((page) =>
+              FetchRawMaterialBalances({ ...params, ...page }),
+            )
           }
         />
       </div>
