@@ -205,6 +205,7 @@ export function MaterialDetail({
           materialId={materialId}
           kind={kind}
           canChangeDate={canChangeDate}
+          canCorrect={canAdjust}
         />
       </Section>
     </div>

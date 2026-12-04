@@ -10,10 +10,12 @@ import { toast } from "sonner";
 import type { Paginated, PaginationParams } from "@/lib/pagination";
 import { Invalidate } from "@/lib/query-invalidation";
 import { qk } from "@/lib/query-keys";
+import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
 import type { ProductStockCountInput } from "@/lib/schemas/stock-count.schema";
 import {
   AcceptStock,
   ChangeStockReceivedDate,
+  CorrectStockQuantity,
   FetchProductLedger,
   FetchStockBalances,
   FetchStockReceipts,
@@ -126,5 +128,27 @@ export function useChangeStockReceivedDate() {
       toast.success("Received date changed");
     },
     meta: { errorTitle: "Couldn't change the received date" },
+  });
+}
+
+// Fixes mistyped accepted stock in place; the wax it used follows.
+export function useCorrectStockQuantity() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      productId,
+      entryId,
+      input,
+    }: {
+      productId: string;
+      entryId: string;
+      input: CorrectQuantityInput;
+    }) => CorrectStockQuantity(productId, entryId, input),
+    onSuccess: () => {
+      Invalidate(queryClient, "production");
+      toast.success("Quantity corrected");
+    },
+    meta: { errorTitle: "Couldn't correct the quantity" },
   });
 }

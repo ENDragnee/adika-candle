@@ -159,7 +159,11 @@ export function ProductStockDetail({
         title="History"
         description="Every movement in and out, newest first."
       >
-        <StockLedger productId={productId} canChangeDate={canChangeDate} />
+        <StockLedger
+          productId={productId}
+          canChangeDate={canChangeDate}
+          canCorrect={canAdjust}
+        />
       </Section>
     </div>
   );

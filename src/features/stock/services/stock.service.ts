@@ -1,6 +1,7 @@
 import { axiosInstance } from "@/lib/axios";
 import type { Paginated, PaginationParams } from "@/lib/pagination";
 import type { ChangeReceivedDateInput } from "@/lib/received-date";
+import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
 import type { ProductStockCountInput } from "@/lib/schemas/stock-count.schema";
 import type {
   AcceptStockInput,
@@ -79,6 +80,19 @@ export async function ChangeStockReceivedDate(
 ): Promise<StockLedgerEntryDTO> {
   const { data } = await axiosInstance.patch<StockLedgerEntryDTO>(
     `/api/v1/stock/${productId}/ledger/${entryId}`,
+    input,
+  );
+  return data;
+}
+
+// Fixes mistyped accepted stock (Manager, stock:adjust).
+export async function CorrectStockQuantity(
+  productId: string,
+  entryId: string,
+  input: CorrectQuantityInput,
+): Promise<StockLedgerEntryDTO> {
+  const { data } = await axiosInstance.patch<StockLedgerEntryDTO>(
+    `/api/v1/stock/${productId}/ledger/${entryId}/quantity`,
     input,
   );
   return data;

@@ -1,6 +1,7 @@
 import { axiosInstance } from "@/lib/axios";
 import type { Paginated, PaginationParams } from "@/lib/pagination";
 import type { ChangeReceivedDateInput } from "@/lib/received-date";
+import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
 import type { StockCountInput } from "@/lib/schemas/stock-count.schema";
 import type { RawMaterialKind } from "../material-units";
 import type {
@@ -118,6 +119,19 @@ export async function ChangeMaterialReceivedDate(
 ): Promise<RawMaterialLedgerEntryDTO> {
   const { data } = await axiosInstance.patch<RawMaterialLedgerEntryDTO>(
     `/api/v1/raw-materials/${materialId}/ledger/${entryId}`,
+    input,
+  );
+  return data;
+}
+
+// Fixes a mistyped delivery (Manager, stock:adjust).
+export async function CorrectMaterialReceipt(
+  materialId: string,
+  entryId: string,
+  input: CorrectQuantityInput,
+): Promise<RawMaterialLedgerEntryDTO> {
+  const { data } = await axiosInstance.patch<RawMaterialLedgerEntryDTO>(
+    `/api/v1/raw-materials/${materialId}/ledger/${entryId}/quantity`,
     input,
   );
   return data;

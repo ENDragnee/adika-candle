@@ -312,6 +312,14 @@ model StockLedgerEntry {
   // The wax CONSUMED entry this ACCEPT wrote, so a received-date change
   // moves the wax use with it.
   waxEntries     RawMaterialLedgerEntry[]
+  // Quantity correction (2026-12-04): a Manager fixed a mistyped ACCEPT
+  // in place. originalQuantityKg is what was first recorded (kept from
+  // the first correction on); correctedAt / correctedById are the latest
+  // fix. See docs/DECISIONS.md, "Correcting a mistyped quantity".
+  originalQuantityKg Decimal?
+  correctedAt        DateTime?
+  correctedById      String?
+  correctionReason   String?
   createdById    String
   createdAt      DateTime       @default(now())
 
@@ -411,6 +419,13 @@ model RawMaterialLedgerEntry {
   // Set on the wax CONSUMED entry AcceptStock writes.
   stockEntryId   String?
   stockEntry     StockLedgerEntry?    @relation(fields: [stockEntryId], references: [id])
+  // Quantity correction (2026-12-04): set on a RECEIVED entry a Manager
+  // fixed in place, and on the wax CONSUMED entry that follows a
+  // corrected ACCEPT. Same meaning as on StockLedgerEntry.
+  originalQuantityKg Decimal?
+  correctedAt        DateTime?
+  correctedById      String?
+  correctionReason   String?
   createdById    String
   createdAt      DateTime             @default(now())
 

@@ -94,6 +94,12 @@ export const StockLedgerEntrySchema = z.object({
   // SALE only: the day the sale was made (Sale.soldAt). Null on older
   // entries and other types.
   soldAt: z.iso.datetime().nullable(),
+  // Set once a Manager corrected a mistyped quantity (ACCEPT only): what
+  // was first entered, in kg and crt, when and why.
+  originalQuantityKg: z.string().nullable(),
+  originalQuantityCartons: z.string().nullable(),
+  correctedAt: z.iso.datetime().nullable(),
+  correctionReason: z.string().nullable(),
 });
 
 export type StockLedgerEntryDTO = z.infer<typeof StockLedgerEntrySchema>;
@@ -143,6 +149,12 @@ export function ToStockLedgerEntryDTO(
     createdAt: entry.createdAt.toISOString(),
     receivedAt: entry.receivedAt?.toISOString() ?? null,
     soldAt: entry.soldAt?.toISOString() ?? null,
+    originalQuantityKg: entry.originalQuantityKg?.toString() ?? null,
+    originalQuantityCartons: entry.originalQuantityKg
+      ? CartonsString(entry.originalQuantityKg, entry.product.cartonSize)
+      : null,
+    correctedAt: entry.correctedAt?.toISOString() ?? null,
+    correctionReason: entry.correctionReason,
   };
 }
 

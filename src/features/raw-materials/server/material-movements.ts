@@ -1,11 +1,17 @@
-import { ResolveReceivedAt } from "@/features/system/server/period-lock";
+import {
+  AssertEntryPeriodOpen,
+  ResolveReceivedAt,
+} from "@/features/system/server/period-lock";
 import { Prisma, type RawMaterialKind } from "@/generated/prisma/client";
 import { ApplyMaterialDelta } from "@/lib/ledger-balance";
 import { type PackagingKind, WAX_MATERIAL_NAME } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
 import { EffectiveDate } from "@/lib/received-date";
 import { DomainError } from "@/lib/server/domain-error";
-import { DEFAULT_MATERIAL_ALERT_LEVEL } from "../material-units";
+import {
+  DEFAULT_MATERIAL_ALERT_LEVEL,
+  FormatMaterialQuantity,
+} from "../material-units";
 import {
   type MaterialShortage,
   ShortageAfter,
@@ -405,4 +411,150 @@ export async function ChangeMaterialReceivedDate(input: {
     include: { sale: { select: { referenceCode: true } } },
   });
   return { previous, entry: updated };
+}
+
+export interface QuantityCorrection {
+  reason: string;
+  correctedById: string;
+  at: Date;
+}
+
+// The correction columns for an entry taking `quantity`. originalQuantityKg
+// keeps the first figure ever entered; correcting back to it clears the
+// mark, since the row is right as first entered (the activity log keeps
+// the trail).
+export function CorrectionFields(
+  entry: {
+    quantityKg: Prisma.Decimal;
+    originalQuantityKg: Prisma.Decimal | null;
+  },
+  quantity: Prisma.Decimal,
+  correction: QuantityCorrection,
+) {
+  const first = entry.originalQuantityKg ?? entry.quantityKg;
+  if (quantity.equals(first)) {
+    return {
+      originalQuantityKg: null,
+      correctedAt: null,
+      correctedById: null,
+      correctionReason: null,
+    };
+  }
+  return {
+    originalQuantityKg: first,
+    correctedAt: correction.at,
+    correctedById: correction.correctedById,
+    correctionReason: correction.reason,
+  };
+}
+
+// Rewrites one material entry's quantity in place (a quantity correction,
+// 2026-12-04 — see docs/DECISIONS.md, "Correcting a mistyped quantity").
+// `balanceDelta` is what the correction does to the balance: + for more
+// received or less used, − otherwise. The balance moves first (atomic
+// increment, which holds the balance row until the transaction ends, so
+// no other write can land in between), then this entry's and every later
+// entry's balanceAfterKg move by the same amount, so the history still
+// reads in sequence. originalQuantityKg keeps the first figure entered.
+// Returns the updated entry and the new balance; the caller decides
+// whether a negative balance is refused.
+export async function RewriteMaterialEntryQuantity(
+  tx: Tx,
+  entry: {
+    id: string;
+    materialId: string;
+    quantityKg: Prisma.Decimal;
+    originalQuantityKg: Prisma.Decimal | null;
+    createdAt: Date;
+  },
+  quantity: Prisma.Decimal,
+  balanceDelta: Prisma.Decimal,
+  correction: QuantityCorrection,
+  // A new note, when the old one quotes the old quantity.
+  note?: string,
+) {
+  const balanceAfter = await ApplyMaterialDelta(
+    tx,
+    entry.materialId,
+    balanceDelta,
+  );
+  await tx.rawMaterialLedgerEntry.updateMany({
+    where: { materialId: entry.materialId, createdAt: { gt: entry.createdAt } },
+    data: { balanceAfterKg: { increment: balanceDelta } },
+  });
+  const updated = await tx.rawMaterialLedgerEntry.update({
+    where: { id: entry.id },
+    data: {
+      quantityKg: quantity,
+      balanceAfterKg: { increment: balanceDelta },
+      ...(note !== undefined && { note }),
+      ...CorrectionFields(entry, quantity, correction),
+    },
+    include: { sale: { select: { referenceCode: true } } },
+  });
+  return { entry: updated, balanceAfter };
+}
+
+// Corrects a mistyped delivery (RECEIVED entries only): the entry takes
+// the right quantity and the balance moves by the difference. Lowering it
+// is refused when the material has already been used past what is left
+// (MATERIAL_ALREADY_USED) — then the shelf disagrees with more than one
+// entry, and a stock count is the right fix. Returns the entry before and
+// after, for the activity log.
+export async function CorrectMaterialReceipt(input: {
+  materialId: string;
+  entryId: string;
+  quantity: number;
+  reason: string;
+  correctedById: string;
+}) {
+  const entry = await prisma.rawMaterialLedgerEntry.findUnique({
+    where: { id: input.entryId },
+    include: { material: true },
+  });
+  if (!entry || entry.materialId !== input.materialId) {
+    throw new DomainError("Entry not found", 404, "NOT_FOUND");
+  }
+  if (entry.type !== "RECEIVED") {
+    throw new DomainError(
+      "Only a delivery's quantity can be corrected. Use a stock count for anything else",
+      400,
+      "NOT_A_RECEIPT",
+    );
+  }
+  AssertWholeForKind(entry.material, input.quantity);
+  await AssertEntryPeriodOpen(EffectiveDate(entry));
+  const quantity = new Prisma.Decimal(input.quantity);
+  const delta = quantity.minus(entry.quantityKg);
+  if (delta.isZero()) {
+    throw new DomainError(
+      "That's the quantity already recorded",
+      400,
+      "NO_CHANGE",
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await RewriteMaterialEntryQuantity(
+      tx,
+      entry,
+      quantity,
+      delta,
+      {
+        reason: input.reason,
+        correctedById: input.correctedById,
+        at: new Date(),
+      },
+    );
+    if (delta.isNegative() && result.balanceAfter.isNegative()) {
+      const left = result.balanceAfter.minus(delta);
+      throw new DomainError(
+        `Only ${FormatMaterialQuantity(left.toString(), entry.material.kind)} of ${entry.material.name} is left, so this delivery can't be lowered by ${FormatMaterialQuantity(delta.negated().toString(), entry.material.kind)}. Record a stock count if the shelf disagrees`,
+        409,
+        "MATERIAL_ALREADY_USED",
+      );
+    }
+    return result.entry;
+  });
+  return { previousQuantity: entry.quantityKg, entry: updated };
 }
