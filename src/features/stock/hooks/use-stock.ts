@@ -145,8 +145,16 @@ export function useCorrectStockQuantity() {
       entryId: string;
       input: CorrectQuantityInput;
     }) => CorrectStockQuantity(productId, entryId, input),
-    onSuccess: () => {
+    onSuccess: (result) => {
       Invalidate(queryClient, "production");
+      // An accept from before wax entries were linked to it: only the
+      // stock moved.
+      if (!result.waxCorrected) {
+        toast.warning(
+          "Stock corrected. The wax it used wasn't linked, so record a wax count if needed",
+        );
+        return;
+      }
       toast.success("Quantity corrected");
     },
     meta: { errorTitle: "Couldn't correct the quantity" },

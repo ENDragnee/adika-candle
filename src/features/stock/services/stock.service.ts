@@ -85,13 +85,20 @@ export async function ChangeStockReceivedDate(
   return data;
 }
 
+// The corrected entry, what it said before, and whether the wax it used
+// was corrected too (false for an accept with no linked wax entry).
+export type CorrectedStockEntryDTO = StockLedgerEntryDTO & {
+  previousCartons: string;
+  waxCorrected: boolean;
+};
+
 // Fixes mistyped accepted stock (Manager, stock:adjust).
 export async function CorrectStockQuantity(
   productId: string,
   entryId: string,
   input: CorrectQuantityInput,
-): Promise<StockLedgerEntryDTO> {
-  const { data } = await axiosInstance.patch<StockLedgerEntryDTO>(
+): Promise<CorrectedStockEntryDTO> {
+  const { data } = await axiosInstance.patch<CorrectedStockEntryDTO>(
     `/api/v1/stock/${productId}/ledger/${entryId}/quantity`,
     input,
   );
