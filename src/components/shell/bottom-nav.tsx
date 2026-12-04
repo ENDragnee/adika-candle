@@ -7,6 +7,7 @@ import { Fragment } from "react";
 import { AccountMenu, GetInitials } from "@/components/shell/account-menu";
 import {
   ACCOUNT_TRIGGER_TOUR_ID,
+  NAV_MORE_TOUR_ID,
   NavTourId,
 } from "@/components/tour/tour-elements";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -85,6 +86,7 @@ export function BottomNav({ user, navItems }: BottomNavProps) {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
+              data-tour={NAV_MORE_TOUR_ID}
               className={cn(
                 "flex flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[10px] transition-colors",
                 isOverflowActive

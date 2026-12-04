@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { PackingUnitToggle } from "@/components/ui/packing-unit-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BestSellersTab } from "./best-sellers-tab";
@@ -45,7 +46,7 @@ export function AnalyticsHub({ canSeeCost }: { canSeeCost: boolean }) {
   return (
     <Tabs value={tab} onValueChange={HandleChange}>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <TabsList>
+        <TabsList data-tour={TOUR_TARGETS.analyticsTabs}>
           <TabsTrigger value="production">Production</TabsTrigger>
           {canSeeCost && (
             <TabsTrigger value="profitability">Profitability</TabsTrigger>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { Section } from "@/components/ui/section";
 import { MaterialBalanceList } from "./material-balance-list";
 import { MaterialReceiptList } from "./material-receipt-list";
@@ -20,6 +21,7 @@ export function InventoryMaterialsView({
       </div>
       <Section
         title="Recent deliveries"
+        tourId={TOUR_TARGETS.materialReceipts}
         description="The day each delivery arrived. Fix it here if it was entered for the wrong day."
       >
         <MaterialReceiptList canChangeDate={canChangeDate} />

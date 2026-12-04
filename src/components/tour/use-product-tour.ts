@@ -7,14 +7,8 @@ import "./tour-theme.css";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef } from "react";
 import { ExpandAllNavGroups } from "@/components/shell/use-nav-groups";
-import { MANAGER_AREA_ROLES, ROLES } from "@/lib/roles";
 import { FindTourElement } from "./tour-elements";
-import {
-  INVENTORY_TOUR_STEPS,
-  MANAGER_TOUR_STEPS,
-  type TourStepDef,
-  VisibleTourSteps,
-} from "./tour-steps";
+import { SelectTourSteps, type TourStepDef } from "./tour-steps";
 
 type AppRouter = ReturnType<typeof useRouter>;
 
@@ -31,7 +25,11 @@ function BuildDriveSteps(defs: TourStepDef[], router: AppRouter): DriveStep[] {
       // driver.js's own runtime checks this for undefined (an element that
       // hasn't mounted yet) despite its `.d.ts` claiming a bare `Element` —
       // the cast below just matches what the library actually accepts.
-      element: () => FindTourElement(def.id) as Element,
+      element: () =>
+        (FindTourElement(def.target) ??
+          (def.fallbackTarget
+            ? FindTourElement(def.fallbackTarget)
+            : undefined)) as Element,
       popover: {
         title: def.title,
         description: def.description,
@@ -67,14 +65,10 @@ export function useProductTour(role: string | null, permissions: string[]) {
   const driverRef = useRef<Driver | null>(null);
 
   return useCallback(() => {
-    const steps =
-      role && MANAGER_AREA_ROLES.includes(role)
-        ? MANAGER_TOUR_STEPS
-        : role === ROLES.INVENTORY_MANAGER
-          ? INVENTORY_TOUR_STEPS
-          : null;
-    if (!steps) return;
-    const visibleSteps = VisibleTourSteps(steps, permissions);
+    // Built from the user's own sidebar and permissions, so every role,
+    // custom ones included, sees only what it can open and do.
+    const visibleSteps = SelectTourSteps(role, permissions);
+    if (visibleSteps.length === 0) return;
     // Folded sidebar groups would hide the nav links the tour points at.
     ExpandAllNavGroups();
 

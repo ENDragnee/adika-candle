@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -136,6 +137,7 @@ export function NotificationBell({ navHrefs }: { navHrefs: string[] }) {
         <Button
           variant="ghost"
           size="icon"
+          data-tour={TOUR_TARGETS.bell}
           className="relative shrink-0"
           aria-label={
             unread > 0 ? `Notifications, ${unread} unread` : "Notifications"

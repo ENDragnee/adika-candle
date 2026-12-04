@@ -1,5 +1,6 @@
 "use client";
 
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { Section } from "@/components/ui/section";
 import { AcceptStockDialog } from "./accept-stock-dialog";
 import { StockBalanceList } from "./stock-balance-list";
@@ -20,6 +21,7 @@ export function InventoryStockView({
       </div>
       <Section
         title="Recently accepted"
+        tourId={TOUR_TARGETS.stockReceipts}
         description="The day each batch came in. Fix it here if it was entered for the wrong day."
       >
         <StockReceiptList canChangeDate={canChangeDate} />

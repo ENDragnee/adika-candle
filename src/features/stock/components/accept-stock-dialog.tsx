@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,7 +21,7 @@ export function AcceptStockDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button data-tour="accept-stock-trigger">
+        <Button data-tour={TOUR_TARGETS.acceptStock}>
           <PlusIcon data-icon="inline-start" />
           Accept stock
         </Button>
