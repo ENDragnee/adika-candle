@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { FeatureFlagProvider } from "@/components/providers/feature-flag-provider";
+import { PermissionsProvider } from "@/components/providers/permissions-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { MaintenanceBanner } from "@/features/system/components/maintenance-banner";
 import { GetSystemSettings } from "@/features/system/server/settings";
@@ -34,10 +35,12 @@ export default async function DashboardLayout({
   // (BuildNavItems) — passing the user is enough.
   return (
     <FeatureFlagProvider flags={{ saleUnitMode }}>
-      <AppShell user={session.user}>
-        {maintenance.enabled && <MaintenanceBanner />}
-        {children}
-      </AppShell>
+      <PermissionsProvider permissions={session.user.permissions}>
+        <AppShell user={session.user}>
+          {maintenance.enabled && <MaintenanceBanner />}
+          {children}
+        </AppShell>
+      </PermissionsProvider>
     </FeatureFlagProvider>
   );
 }

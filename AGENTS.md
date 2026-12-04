@@ -126,6 +126,15 @@ delivery lowered past what is left. Tutorial and Legend (section 5)
 explain the pencil. See DECISIONS, "Corrections leave "Last movement"
 alone".
 
+**Export permission (2026-12-04):** every CSV/PDF Export menu
+(`ExportMenu`, lists, ledgers, analytics tabs) needs `data:export`
+(module `data`). Admin and Manager have it; the Inventory Manager does
+not, so they take no data or metrics out of the app. Client components
+read permissions with `useHasPermission`
+(`src/components/providers/permissions-provider.tsx`, set by the
+dashboard layout). Their dashboard has no stat tiles either: just the
+remaining-stock list (`/api/v1/stock/summary` is gone). Run `pnpm db:seed`.
+
 **Product tour (2026-12-04):** `SelectTourSteps(role, permissions)`
 (`src/components/tour/tour-steps.ts`, tested) builds each user's tour
 from their own sidebar (`BuildNavRoutes`) plus per-page steps in

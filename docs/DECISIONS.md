@@ -863,8 +863,9 @@ packets and pieces exist only for reading quantities back.
   Manager has it) allows adding but not editing customers. The
   `unit-conversion:manage` permission is deleted by the seed.
 - **Inventory Manager sees no money overview.** Their dashboard is
-  remaining stock + today's produced/sold cartons (`GET
-  /api/v1/stock/summary`); their sales list hides cash/on-account totals.
+  the remaining-stock list only (the produced/sold/low-stock tiles and
+  `GET /api/v1/stock/summary` were removed 2026-12-04: no metrics for
+  them); their sales list hides cash/on-account totals.
   Per-sale prices stay visible.
 - **Reports default to cartons** with a shared Cartons/Packets/Pieces
   toggle (`PackingUnitToggle`, Zustand, not persisted).

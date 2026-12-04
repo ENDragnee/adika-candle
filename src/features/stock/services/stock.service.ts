@@ -9,7 +9,6 @@ import type {
   StockBalanceQuery,
   StockLedgerEntryDTO,
   StockReceiptDTO,
-  StockSummaryDTO,
 } from "../validators/stock.schema";
 
 export type StockBalancesQueryParams = StockBalanceQuery & PaginationParams;
@@ -52,13 +51,6 @@ export async function RecordStockCount(
   const { data } = await axiosInstance.post<StockLedgerEntryDTO>(
     `/api/v1/stock/${productId}/count`,
     input,
-  );
-  return data;
-}
-
-export async function FetchStockSummary(): Promise<StockSummaryDTO> {
-  const { data } = await axiosInstance.get<StockSummaryDTO>(
-    "/api/v1/stock/summary",
   );
   return data;
 }

@@ -23,7 +23,7 @@ describe("query keys", () => {
   });
 
   it("puts every key of a group under its `all` prefix", () => {
-    expect(Reaches(qk.stock.all, qk.stock.summary)).toBe(true);
+    expect(Reaches(qk.stock.all, qk.stock.balancesAll)).toBe(true);
     expect(Reaches(qk.notifications.all, qk.notifications.inbox)).toBe(true);
     expect(Reaches(qk.products.all, qk.products.prices("p1"))).toBe(true);
     expect(Reaches(qk.materials.all, qk.materials.ledger("m1"))).toBe(true);
@@ -113,12 +113,11 @@ describe("freshness defaults", () => {
     expect(Defaults(qk.loans.transactions("a1")).staleTime).toBe(30_000);
   });
 
-  it("polls the bell and the stock summary every minute", () => {
+  it("polls the bell every minute", () => {
     expect(Defaults(qk.notifications.inbox)).toMatchObject({
       staleTime: 15_000,
       refetchInterval: 60_000,
     });
-    expect(Defaults(qk.stock.summary).refetchInterval).toBe(60_000);
     expect(Defaults(qk.stock.balances({})).refetchInterval).toBeUndefined();
   });
 

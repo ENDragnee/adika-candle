@@ -180,15 +180,3 @@ export const StockBalanceQuerySchema = ListQuerySchema(
 
 export type StockBalanceQuery = z.input<typeof StockBalanceQuerySchema>;
 
-// Inventory dashboard (no money): what's left and today's movement, all
-// in cartons. Totals add cartons across products — a Plus carton and a
-// Normal carton each count as one.
-export const StockSummarySchema = z.object({
-  remainingCartons: z.string(),
-  productCount: z.number().int(),
-  lowOrOutCount: z.number().int(),
-  producedTodayCartons: z.string(),
-  soldTodayCartons: z.string(),
-});
-
-export type StockSummaryDTO = z.infer<typeof StockSummarySchema>;
