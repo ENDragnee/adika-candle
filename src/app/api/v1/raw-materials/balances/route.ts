@@ -1,5 +1,6 @@
 import { SortMaterials } from "@/features/raw-materials/material-order";
 import { LoadLastReceivedByMaterial } from "@/features/raw-materials/server/last-received";
+import { LoadLastSoldByMaterial } from "@/features/raw-materials/server/last-sold";
 import {
   MATERIAL_USED_BY_INCLUDE,
   RawMaterialBalanceQuerySchema,
@@ -72,10 +73,16 @@ export const GET = CreateApiRoute({
 async function WithLastReceived(
   materials: Parameters<typeof ToRawMaterialBalanceDTO>[0][],
 ) {
-  const lastReceived = await LoadLastReceivedByMaterial(
-    materials.map((material) => material.id),
-  );
+  const materialIds = materials.map((material) => material.id);
+  const [lastReceived, lastSold] = await Promise.all([
+    LoadLastReceivedByMaterial(materialIds),
+    LoadLastSoldByMaterial(materialIds),
+  ]);
   return materials.map((material) =>
-    ToRawMaterialBalanceDTO(material, lastReceived.get(material.id) ?? null),
+    ToRawMaterialBalanceDTO(
+      material,
+      lastReceived.get(material.id) ?? null,
+      lastSold.get(material.id) ?? null,
+    ),
   );
 }

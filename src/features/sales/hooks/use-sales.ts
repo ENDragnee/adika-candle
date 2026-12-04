@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Invalidate } from "@/lib/query-invalidation";
 import { qk } from "@/lib/query-keys";
 import {
+  ChangeSoldDate,
   CreateSale,
   FetchSale,
   FetchSales,
@@ -68,6 +69,19 @@ export function useRestoreSale(id: string) {
       toast.success(`Sale ${sale.referenceCode} restored`);
     },
     meta: { errorTitle: "Couldn't restore sale" },
+  });
+}
+
+export function useChangeSoldDate(id: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (soldDate: string) => ChangeSoldDate(id, { soldDate }),
+    onSuccess: (sale) => {
+      Invalidate(queryClient, "sale");
+      toast.success(`Sale ${sale.referenceCode} redated`);
+    },
+    meta: { errorTitle: "Couldn't change the sold date" },
   });
 }
 

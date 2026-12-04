@@ -132,6 +132,9 @@ export function ProductStockDetail({
             ? FormatDate(balance.lastReceivedAt)
             : "Never"}
         </Fact>
+        <Fact label="Last sold">
+          {balance.lastSoldAt ? FormatDate(balance.lastSoldAt) : "Never"}
+        </Fact>
         <Fact label="Last movement">
           {balance.updatedAt ? FormatRelative(balance.updatedAt) : "None yet"}
         </Fact>

@@ -306,6 +306,9 @@ model StockLedgerEntry {
   // another day is picked; editable afterwards. Reports date the entry by
   // this, falling back to createdAt (src/lib/received-date.ts).
   receivedAt     DateTime?
+  // SALE only: the sale's soldAt, the day it was sold. Null = it happened
+  // when it was recorded (createdAt).
+  soldAt         DateTime?
   // The wax CONSUMED entry this ACCEPT wrote, so a received-date change
   // moves the wax use with it.
   waxEntries     RawMaterialLedgerEntry[]
@@ -402,6 +405,9 @@ model RawMaterialLedgerEntry {
   // stock: that stock entry's received day. Null = it happened when it
   // was recorded (createdAt).
   receivedAt     DateTime?
+  // SALE_USE: the sale's soldAt, the day it was sold. Null = it happened
+  // when it was recorded (createdAt).
+  soldAt         DateTime?
   // Set on the wax CONSUMED entry AcceptStock writes.
   stockEntryId   String?
   stockEntry     StockLedgerEntry?    @relation(fields: [stockEntryId], references: [id])
@@ -534,6 +540,12 @@ model Sale {
   paymentType        SalePaymentType
   createdById        String
   createdAt          DateTime                 @default(now())
+  // The day the sale actually happened, when it was entered later (e.g.
+  // after the Inventory Manager's day off). Set to now unless another day
+  // is picked; editable afterwards. Reports date the sale by this, falling
+  // back to createdAt (EffectiveDate, src/lib/received-date.ts). Copied to
+  // the sale's SALE stock entry and SALE_USE packaging entries.
+  soldAt             DateTime?
   // Void, never delete (Epic 21): a voided sale keeps its row for the
   // audit trail, its stock/loan effects are reversed by SALE_VOID ledger
   // entries, and every analytics aggregate excludes it.
@@ -549,6 +561,7 @@ model Sale {
   @@index([productId, createdAt])
   @@index([customerId, createdAt])
   @@index([createdById, createdAt])
+  @@index([soldAt])
   @@index([voidedAt])
   @@map("sale")
 }

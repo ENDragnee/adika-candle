@@ -18,7 +18,12 @@ export default async function InventorySalesPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader description="Sales you've recorded." />
-      <InventorySalesView createdById={session?.user?.id} />
+      <InventorySalesView
+        createdById={session?.user?.id}
+        canChangeSoldDate={
+          session?.user?.permissions?.includes("sale:create") ?? false
+        }
+      />
     </div>
   );
 }

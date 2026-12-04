@@ -27,6 +27,9 @@ export const StockBalanceSchema = z.object({
   // The latest day stock came in (EffectiveDate of its ACCEPT entries),
   // or null if it never has. Unlike updatedAt, backdating moves it.
   lastReceivedAt: z.iso.datetime().nullable(),
+  // The latest day it was sold (EffectiveDate of its live sales), or null
+  // if it never has been. Backdating a sale moves it.
+  lastSoldAt: z.iso.datetime().nullable(),
 });
 
 export type StockBalanceDTO = z.infer<typeof StockBalanceSchema>;
@@ -38,6 +41,7 @@ type ProductWithStockBalance = Product & { stockBalance: StockBalance | null };
 export function ToStockBalanceDTO(
   product: ProductWithStockBalance,
   lastReceivedAt: Date | null = null,
+  lastSoldAt: Date | null = null,
 ): StockBalanceDTO {
   const quantityKg = product.stockBalance?.quantityKg;
   return {
@@ -55,6 +59,7 @@ export function ToStockBalanceDTO(
     isActive: product.isActive,
     updatedAt: product.stockBalance?.updatedAt.toISOString() ?? null,
     lastReceivedAt: lastReceivedAt?.toISOString() ?? null,
+    lastSoldAt: lastSoldAt?.toISOString() ?? null,
   };
 }
 
@@ -86,6 +91,9 @@ export const StockLedgerEntrySchema = z.object({
   // ACCEPT only: the day the stock came in (null on older entries and
   // other types, which happened at createdAt).
   receivedAt: z.iso.datetime().nullable(),
+  // SALE only: the day the sale was made (Sale.soldAt). Null on older
+  // entries and other types.
+  soldAt: z.iso.datetime().nullable(),
 });
 
 export type StockLedgerEntryDTO = z.infer<typeof StockLedgerEntrySchema>;
@@ -134,6 +142,7 @@ export function ToStockLedgerEntryDTO(
     createdByName,
     createdAt: entry.createdAt.toISOString(),
     receivedAt: entry.receivedAt?.toISOString() ?? null,
+    soldAt: entry.soldAt?.toISOString() ?? null,
   };
 }
 

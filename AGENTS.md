@@ -83,8 +83,18 @@ movement", which is still the balance's `updatedAt` (entry time, any
 movement). Ledger tables, receipt lists and the balance-history chart
 stay in entry order. The ledger date column is now "Recorded", and the
 chart tooltip adds "received …" for a backdated entry. Stock alerts
-keep the balance's `updatedAt`. Sales-only metrics stay on
-`Sale.createdAt`.
+keep the balance's `updatedAt`.
+
+**Sold dates (2026-12-04):** recording a sale takes a "Sold on" day
+(today by default; never future or in a closed period), stored in
+`Sale.soldAt` and copied to its SALE stock entry and SALE_USE packaging
+entries. `EffectiveDate` is `receivedAt ?? soldAt ?? createdAt`. Sales
+metrics (sales list filter, Dashboard, Profitability, Best sellers, Stock
+Health, "sold today") date sales by it: filter with `SoldBetweenWhere` /
+`SoldOnDaysWhere` (`src/lib/sold-date.ts`), never `createdAt` alone.
+Change it with `PATCH /api/v1/sales/[id]/sold-date` (`sale:create`)
+from the sale details. Balances carry `lastSoldAt` ("Last sold"). Run
+`pnpm db:push`. See DECISIONS.
 
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock

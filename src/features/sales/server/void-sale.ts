@@ -3,6 +3,7 @@ import { AssertPeriodOpen } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { ApplyLoanDelta, ApplyStockDelta } from "@/lib/ledger-balance";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
 import { DomainError } from "@/lib/server/domain-error";
 import { WITH_SALE_RELATIONS_INCLUDE } from "../validators/sale.schema";
 
@@ -41,7 +42,7 @@ export async function VoidSale(
       );
     }
     // Epic 24: a closed period's sales stay as they are.
-    await AssertPeriodOpen(sale.createdAt, "void");
+    await AssertPeriodOpen(EffectiveDate(sale), "void");
 
     const now = new Date();
     await tx.sale.update({

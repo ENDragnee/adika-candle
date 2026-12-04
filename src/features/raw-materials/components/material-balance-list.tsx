@@ -161,6 +161,18 @@ export function MaterialBalanceList({
       className: "text-muted-foreground",
     },
     {
+      key: "sold",
+      header: "Last sold",
+      // Only packaging goes out with sales.
+      cell: (balance) =>
+        balance.kind === "GENERAL"
+          ? "—"
+          : balance.lastSoldAt
+            ? FormatDate(balance.lastSoldAt)
+            : "Never",
+      className: "text-muted-foreground",
+    },
+    {
       key: "updated",
       header: "Last movement",
       cell: (balance) =>
@@ -197,6 +209,11 @@ export function MaterialBalanceList({
         balance.lastReceivedAt
           ? BusinessDateKey(new Date(balance.lastReceivedAt))
           : "",
+    },
+    {
+      header: "Last sold",
+      value: (balance) =>
+        balance.lastSoldAt ? BusinessDateKey(new Date(balance.lastSoldAt)) : "",
     },
     { header: "Last movement", value: (balance) => balance.updatedAt ?? "" },
   ];

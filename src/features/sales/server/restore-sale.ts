@@ -3,6 +3,7 @@ import { AssertPeriodOpen } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { ApplyLoanDelta, ApplyStockDelta } from "@/lib/ledger-balance";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
 import { DomainError } from "@/lib/server/domain-error";
 import { WITH_SALE_RELATIONS_INCLUDE } from "../validators/sale.schema";
 
@@ -36,7 +37,7 @@ export async function RestoreSale(
     if (!sale.voidedAt) {
       throw new DomainError("This sale isn't voided", 409, "NOT_VOIDED");
     }
-    await AssertPeriodOpen(sale.createdAt, "restore");
+    await AssertPeriodOpen(EffectiveDate(sale), "restore");
 
     const balance = await tx.stockBalance.findUnique({
       where: { productId: sale.productId },

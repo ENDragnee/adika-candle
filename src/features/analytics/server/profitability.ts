@@ -2,6 +2,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { CartonsFromKg } from "@/lib/carton-decimal";
 import { KG_PER_CARTON } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
+import { SoldBetweenWhere } from "@/lib/sold-date";
 import { MarginPercent, ZERO } from "./decimal";
 import { BuildRangeBuckets, type PeriodBounds } from "./periods";
 
@@ -157,8 +159,13 @@ export async function BuildProfitability(range: { from: string; to: string }) {
   const buckets = BuildRangeBuckets(range.from, range.to);
   const sales = await prisma.sale.findMany({
     where: {
-      createdAt: { gte: buckets[0].start, lt: buckets[buckets.length - 1].end },
-      voidedAt: null,
+      AND: [
+        SoldBetweenWhere({
+          gte: buckets[0].start,
+          lt: buckets[buckets.length - 1].end,
+        }),
+        { voidedAt: null },
+      ],
     },
     include: { product: true },
   });
@@ -184,7 +191,8 @@ export async function BuildProfitability(range: { from: string; to: string }) {
   return ComputeProfitability({
     buckets,
     sales: sales.map((sale) => ({
-      createdAt: sale.createdAt,
+      // Bucketed by the day sold, not the day entered.
+      createdAt: EffectiveDate(sale),
       productId: sale.productId,
       productName: sale.product.name,
       productSku: sale.product.sku,

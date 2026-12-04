@@ -126,6 +126,10 @@ export const RawMaterialBalanceSchema = z.object({
   // The latest day a delivery came in (EffectiveDate of its RECEIVED
   // entries), or null if none has. Unlike updatedAt, backdating moves it.
   lastReceivedAt: z.iso.datetime().nullable(),
+  // Packaging only: the latest day it went out with a live sale
+  // (EffectiveDate of its SALE_USE entries). Null for general materials
+  // and packaging never sold.
+  lastSoldAt: z.iso.datetime().nullable(),
 });
 
 export type RawMaterialBalanceDTO = z.infer<typeof RawMaterialBalanceSchema>;
@@ -156,6 +160,7 @@ type RawMaterialWithBalance = RawMaterial &
 export function ToRawMaterialBalanceDTO(
   material: RawMaterialWithBalance,
   lastReceivedAt: Date | null = null,
+  lastSoldAt: Date | null = null,
 ): RawMaterialBalanceDTO {
   return {
     materialId: material.id,
@@ -166,6 +171,7 @@ export function ToRawMaterialBalanceDTO(
     lowStockThreshold: material.lowStockThreshold?.toString() ?? null,
     updatedAt: material.balance?.updatedAt.toISOString() ?? null,
     lastReceivedAt: lastReceivedAt?.toISOString() ?? null,
+    lastSoldAt: lastSoldAt?.toISOString() ?? null,
   };
 }
 
@@ -194,6 +200,8 @@ export const RawMaterialLedgerEntrySchema = z.object({
   // RECEIVED, and wax CONSUMED by accepted stock: the day it actually
   // happened. Null = it happened at createdAt.
   receivedAt: z.iso.datetime().nullable(),
+  // SALE_USE: the day the sale was made (Sale.soldAt). Null otherwise.
+  soldAt: z.iso.datetime().nullable(),
 });
 
 export type RawMaterialLedgerEntryDTO = z.infer<
@@ -231,6 +239,7 @@ export function ToRawMaterialLedgerEntryDTO(
     createdByName,
     createdAt: entry.createdAt.toISOString(),
     receivedAt: entry.receivedAt?.toISOString() ?? null,
+    soldAt: entry.soldAt?.toISOString() ?? null,
   };
 }
 

@@ -42,7 +42,7 @@ function BuildColumns(
     },
     {
       key: "received",
-      header: "Received on",
+      header: "Received / sold on",
       cell: (entry) =>
         entry.type === "ACCEPT" ? (
           <ReceivedDateCell
@@ -55,6 +55,8 @@ function BuildColumns(
             }
             isPending={changeDate?.isPending}
           />
+        ) : entry.soldAt ? (
+          FormatDate(entry.soldAt)
         ) : (
           "—"
         ),
@@ -107,11 +109,13 @@ const exportColumns: ExportColumn<StockLedgerEntryDTO>[] = [
     value: (entry) => STOCK_ENTRY_META[entry.type].label,
   },
   {
-    header: "Received on",
+    header: "Received / sold on",
     value: (entry) =>
       entry.type === "ACCEPT"
         ? FormatDate(entry.receivedAt ?? entry.createdAt)
-        : "",
+        : entry.soldAt
+          ? FormatDate(entry.soldAt)
+          : "",
   },
   { header: "Change (crt)", value: (entry) => entry.quantityCartons },
   {

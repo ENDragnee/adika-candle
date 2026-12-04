@@ -50,6 +50,7 @@ export default async function ManagerSalesPage({
         showFilters
         canVoid={session.user.permissions.includes("sale:void")}
         canRestore={session.user.permissions.includes("sale:restore")}
+        canChangeSoldDate={session.user.permissions.includes("sale:create")}
         canSeeCost={CanSeeCost(session.user.permissions)}
         lockedThrough={periodLock.lockedThrough}
         initialRange={

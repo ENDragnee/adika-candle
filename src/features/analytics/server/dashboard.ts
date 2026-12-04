@@ -4,6 +4,8 @@ import { LoadMaterialHealth } from "@/features/raw-materials/server/material-hea
 import { NeedsStockAttention } from "@/features/stock/stock-status";
 import { AddBusinessDays, StartOfBusinessDay } from "@/lib/business-time";
 import { prisma } from "@/lib/prisma";
+import { DatedByReceipt } from "@/lib/received-date";
+import { SoldBetweenWhere } from "@/lib/sold-date";
 import { Sum } from "./decimal";
 import { BuildDailyWindow } from "./periods";
 import { ComputeStockHealth, LoadStockHealthInput } from "./stock-health";
@@ -75,10 +77,21 @@ async function BuildSales(now: Date) {
   const priorWindow = window.slice(0, DASHBOARD_TREND_DAYS);
   const currentWindow = window.slice(DASHBOARD_TREND_DAYS);
 
-  const sales = await prisma.sale.findMany({
-    where: { createdAt: { gte: window[0].start }, voidedAt: null },
-    select: { createdAt: true, totalAmount: true, paymentType: true },
-  });
+  // Filed by the day sold (soldAt ?? createdAt): a sale entered late
+  // counts on the day it happened.
+  const sales = DatedByReceipt(
+    await prisma.sale.findMany({
+      where: {
+        AND: [SoldBetweenWhere({ gte: window[0].start }), { voidedAt: null }],
+      },
+      select: {
+        createdAt: true,
+        soldAt: true,
+        totalAmount: true,
+        paymentType: true,
+      },
+    }),
+  );
 
   const InDays = (days: typeof window) =>
     sales.filter(

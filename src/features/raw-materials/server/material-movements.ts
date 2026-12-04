@@ -154,6 +154,8 @@ export async function UsePackagingForSale(
     packets: number;
     cartonMaterialId: string | null;
     packetMaterialId: string | null;
+    // The sale's soldAt, so packaging is used on the day of the sale.
+    soldAt: Date;
     createdById: string;
   },
 ) {
@@ -188,6 +190,7 @@ export async function UsePackagingForSale(
         balanceAfterKg,
         note: `Sale ${input.referenceCode}`,
         saleId: input.saleId,
+        soldAt: input.soldAt,
         createdById: input.createdById,
       },
     });

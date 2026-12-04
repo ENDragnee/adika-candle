@@ -44,7 +44,12 @@ import type { ExportColumn } from "@/lib/export/export-column";
 import type { SaleUnitMode } from "@/lib/feature-flags/flags";
 import { useSaleUnitMode } from "@/lib/feature-flags/use-flags";
 import { FetchAllPages } from "@/lib/fetch-all-pages";
-import { FormatDateTime, FormatMoney, Pluralize } from "@/lib/format";
+import {
+  FormatDate,
+  FormatDateTime,
+  FormatMoney,
+  Pluralize,
+} from "@/lib/format";
 import {
   FormatPacking,
   FormatSaleQuantity,
@@ -73,7 +78,17 @@ const ALL = "__all__";
 function IsLocked(sale: SaleDTO, lockedThrough: string | null): boolean {
   return (
     lockedThrough !== null &&
-    BusinessDateKey(new Date(sale.createdAt)) <= lockedThrough
+    BusinessDateKey(new Date(sale.soldAt ?? sale.createdAt)) <= lockedThrough
+  );
+}
+
+// Sold on an earlier day than it was recorded: the list shows the sold
+// day first, with when it was entered underneath.
+function IsBackdated(sale: SaleDTO): sale is SaleDTO & { soldAt: string } {
+  return (
+    sale.soldAt !== null &&
+    BusinessDateKey(new Date(sale.soldAt)) !==
+      BusinessDateKey(new Date(sale.createdAt))
   );
 }
 
@@ -81,6 +96,7 @@ function SaleActions({
   sale,
   canVoid,
   canRestore,
+  canChangeSoldDate,
   lockedThrough,
   linkBase,
   canSeeCost,
@@ -88,6 +104,7 @@ function SaleActions({
   sale: SaleDTO;
   canVoid: boolean;
   canRestore: boolean;
+  canChangeSoldDate: boolean;
   lockedThrough: string | null;
   linkBase: string;
   canSeeCost: boolean;
@@ -139,6 +156,7 @@ function SaleActions({
         onOpenChange={setIsDetailsOpen}
         linkBase={linkBase}
         canSeeCost={canSeeCost}
+        canChangeDate={canChangeSoldDate && !locked}
       />
       {canVoid && (
         <VoidSaleDialog
@@ -163,6 +181,7 @@ function BuildColumns({
   showCustomer,
   canVoid,
   canRestore,
+  canChangeSoldDate,
   lockedThrough,
   linkBase,
   canSeeCost,
@@ -172,6 +191,7 @@ function BuildColumns({
   showCustomer: boolean;
   canVoid: boolean;
   canRestore: boolean;
+  canChangeSoldDate: boolean;
   lockedThrough: string | null;
   linkBase: string;
   canSeeCost: boolean;
@@ -184,11 +204,18 @@ function BuildColumns({
       cell: (sale) => (
         <span className="flex flex-col">
           <span className={cn(sale.voidedAt && "text-muted-foreground")}>
-            {FormatDateTime(sale.createdAt)}
+            {IsBackdated(sale)
+              ? FormatDate(sale.soldAt)
+              : FormatDateTime(sale.createdAt)}
           </span>
           <span className="font-mono text-xs text-muted-foreground">
             {sale.referenceCode}
           </span>
+          {IsBackdated(sale) && (
+            <span className="text-xs text-muted-foreground">
+              Recorded {FormatDateTime(sale.createdAt)}
+            </span>
+          )}
         </span>
       ),
     },
@@ -271,6 +298,7 @@ function BuildColumns({
           sale={sale}
           canVoid={canVoid}
           canRestore={canRestore}
+          canChangeSoldDate={canChangeSoldDate}
           lockedThrough={lockedThrough}
           linkBase={linkBase}
           canSeeCost={canSeeCost}
@@ -282,7 +310,11 @@ function BuildColumns({
 }
 
 const exportColumns: ExportColumn<SaleDTO>[] = [
-  { header: "Date", value: (sale) => FormatDateTime(sale.createdAt) },
+  {
+    header: "Sold on",
+    value: (sale) => FormatDate(sale.soldAt ?? sale.createdAt),
+  },
+  { header: "Recorded", value: (sale) => FormatDateTime(sale.createdAt) },
   { header: "Reference", value: (sale) => sale.referenceCode },
   { header: "Product", value: (sale) => sale.productName },
   { header: "SKU", value: (sale) => sale.productSku },
@@ -329,6 +361,8 @@ export function SaleList({
   // Epic 24: Admin restore, and the closed-period date (from the System
   // page) after which void/restore are hidden.
   canRestore = false,
+  // sale:create: may correct a sale's sold date from its details.
+  canChangeSoldDate = false,
   lockedThrough = null,
   initialRange = "all",
   linkBase = "/manager",
@@ -346,6 +380,7 @@ export function SaleList({
   showFilters?: boolean;
   canVoid?: boolean;
   canRestore?: boolean;
+  canChangeSoldDate?: boolean;
   lockedThrough?: string | null;
   initialRange?: SaleRange;
   linkBase?: string;
@@ -396,6 +431,7 @@ export function SaleList({
     showCustomer: !customerId,
     canVoid,
     canRestore,
+    canChangeSoldDate,
     lockedThrough,
     linkBase,
     canSeeCost,

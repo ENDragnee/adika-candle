@@ -1,4 +1,5 @@
 import { UsePackagingForSale } from "@/features/raw-materials/server/material-movements";
+import { ResolveSoldAt } from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { CartonsFromKg, CartonsString } from "@/lib/carton-decimal";
 import { GetSaleUnitMode } from "@/lib/feature-flags/server";
@@ -130,6 +131,10 @@ export async function RecordSale(input: CreateSaleInput, createdById: string) {
     );
   }
 
+  // The day it was sold: today unless an earlier day was picked. Refused
+  // in the future or in a closed period.
+  const soldAt = await ResolveSoldAt(input.soldDate);
+
   const { quantityKg, inputUnitName, inputQuantity, inputRatioToKg } =
     SaleQuantity(input, product.cartonSize);
   const requestedCartons = CartonsFromKg(quantityKg, product.cartonSize);
@@ -184,6 +189,7 @@ export async function RecordSale(input: CreateSaleInput, createdById: string) {
             totalAmount,
             costPerKgAtSale: activeCost?.amountPerKg ?? null,
             paymentType: input.paymentType,
+            soldAt,
             createdById,
           },
         });
@@ -203,6 +209,7 @@ export async function RecordSale(input: CreateSaleInput, createdById: string) {
             inputUnitName,
             inputRatioToKg,
             saleId: sale.id,
+            soldAt,
             createdById,
           },
         });
@@ -215,6 +222,7 @@ export async function RecordSale(input: CreateSaleInput, createdById: string) {
           packets: packaging.packets,
           cartonMaterialId: product.cartonMaterialId,
           packetMaterialId: product.packetMaterialId,
+          soldAt,
           createdById,
         });
 

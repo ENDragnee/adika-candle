@@ -51,7 +51,7 @@ function BuildColumns(
     },
     {
       key: "received",
-      header: "Received on",
+      header: "Received / sold on",
       cell: (entry) =>
         entry.type === "RECEIVED" ? (
           <ReceivedDateCell
@@ -64,8 +64,8 @@ function BuildColumns(
             }
             isPending={changeDate?.isPending}
           />
-        ) : entry.receivedAt ? (
-          FormatDate(entry.receivedAt)
+        ) : entry.receivedAt || entry.soldAt ? (
+          FormatDate(entry.receivedAt ?? entry.soldAt)
         ) : (
           "—"
         ),
@@ -116,10 +116,10 @@ function BuildExportColumns(
       value: (entry) => MATERIAL_ENTRY_META[entry.type].label,
     },
     {
-      header: "Received on",
+      header: "Received / sold on",
       value: (entry) =>
-        entry.type === "RECEIVED" || entry.receivedAt
-          ? FormatDate(entry.receivedAt ?? entry.createdAt)
+        entry.type === "RECEIVED" || entry.receivedAt || entry.soldAt
+          ? FormatDate(entry.receivedAt ?? entry.soldAt ?? entry.createdAt)
           : "",
     },
     {

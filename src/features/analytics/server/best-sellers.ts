@@ -2,6 +2,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { AddBusinessDays, StartOfBusinessDate } from "@/lib/business-time";
 import { CartonsFromKg } from "@/lib/carton-decimal";
 import { prisma } from "@/lib/prisma";
+import { EffectiveDate } from "@/lib/received-date";
+import { SoldBetweenWhere } from "@/lib/sold-date";
 import { ZERO } from "./decimal";
 
 export const DEFAULT_BEST_SELLERS_WINDOW_DAYS = 7;
@@ -22,8 +24,10 @@ export async function BuildBestSellers(range: { from: string; to: string }) {
 
   const sales = await prisma.sale.findMany({
     where: {
-      createdAt: { gte: priorStart, lt: currentEnd },
-      voidedAt: null,
+      AND: [
+        SoldBetweenWhere({ gte: priorStart, lt: currentEnd }),
+        { voidedAt: null },
+      ],
     },
     include: { product: { include: { category: true } } },
   });
@@ -39,7 +43,7 @@ export async function BuildBestSellers(range: { from: string; to: string }) {
   const prior = new Map<string, Bucket>();
 
   for (const sale of sales) {
-    const target = sale.createdAt >= currentStart ? current : prior;
+    const target = EffectiveDate(sale) >= currentStart ? current : prior;
     const bucket = target.get(sale.productId) ?? {
       productName: sale.product.name,
       productSku: sale.product.sku,

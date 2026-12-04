@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Customer, Product, Sale } from "@/generated/prisma/client";
 import { CartonsString, PerCarton, PerPacket } from "@/lib/carton-decimal";
+import { SoldDateSchema } from "@/lib/sold-date";
 
 export const SalePaymentTypeSchema = z.enum(["CASH", "LOAN"]);
 
@@ -36,6 +37,9 @@ export const SaleSchema = z.object({
   // since deleted.
   createdByName: z.string().nullable(),
   createdAt: z.iso.datetime(),
+  // The day it was sold (src/lib/sold-date.ts). Null on sales recorded
+  // before sold dates existed: they were sold when they were recorded.
+  soldAt: z.iso.datetime().nullable(),
   // Void, never delete (Epic 21) — null on a live sale.
   voidedAt: z.iso.datetime().nullable(),
   voidedByName: z.string().nullable(),
@@ -83,6 +87,7 @@ export function ToSaleDTO(
     createdById: sale.createdById,
     createdByName: userNames.get(sale.createdById) ?? null,
     createdAt: sale.createdAt.toISOString(),
+    soldAt: sale.soldAt?.toISOString() ?? null,
     voidedAt: sale.voidedAt?.toISOString() ?? null,
     voidedByName: sale.voidedById
       ? (userNames.get(sale.voidedById) ?? null)
@@ -140,6 +145,10 @@ export const CreateSaleInputSchema = z
     // cartons, and the Record Sale dialog asks the user to confirm. See
     // docs/DECISIONS.md, "Epic 21 decisions".
     allowOversell: z.boolean().optional(),
+    // "Sold on" (YYYY-MM-DD, business zone): today when omitted, an
+    // earlier day when the sale is entered late. Never in the future or a
+    // closed period (ResolveSoldAt).
+    soldDate: SoldDateSchema.optional(),
   })
   .refine((input) => input.cartons + input.packets > 0, {
     message: "Enter how much was sold",

@@ -5,6 +5,7 @@ import { isAxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { NotifyError } from "@/components/feedback/notify-error";
+import { ReceivedDateField } from "@/components/inventory/received-date-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -32,6 +33,7 @@ import {
   PackagingForSale,
 } from "@/lib/packing";
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
+import { TodayDateKey } from "@/lib/received-date";
 import { cn } from "@/lib/utils";
 import { useCreateSale } from "../hooks/use-sales";
 import { PAYMENT_TYPE_META } from "../labels";
@@ -130,6 +132,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
   const [packets, setPackets] = useState("");
   const [customer, setCustomer] = useState<CustomerDTO | null>(null);
   const [paymentType, setPaymentType] = useState<PaymentType>("CASH");
+  const [soldDate, setSoldDate] = useState(() => TodayDateKey());
   const [oversell, setOversell] = useState<OversellPrompt | null>(null);
   // 409 INSUFFICIENT_PACKAGING: a hard block, shown here until the
   // quantity or product changes.
@@ -190,6 +193,7 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
         cartons: cartonCount,
         packets: packetCount,
         paymentType,
+        soldDate,
         ...(allowOversell && { allowOversell: true }),
       });
       onSuccess();
@@ -349,6 +353,13 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
           ))}
         </div>
       </fieldset>
+
+      <ReceivedDateField
+        id="sale-sold-date"
+        kind="sold"
+        value={soldDate}
+        onChange={setSoldDate}
+      />
 
       {hasQuantity && product && (
         <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3 text-sm">
