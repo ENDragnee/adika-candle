@@ -59,7 +59,8 @@ describe("received date", () => {
     expect(ReceivedSinceWhere(since)).toEqual({
       OR: [
         { receivedAt: { gte: since } },
-        { receivedAt: null, createdAt: { gte: since } },
+        { receivedAt: null, soldAt: { gte: since } },
+        { receivedAt: null, soldAt: null, createdAt: { gte: since } },
       ],
     });
   });

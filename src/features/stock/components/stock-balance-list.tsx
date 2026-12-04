@@ -112,6 +112,13 @@ export function StockBalanceList({
       className: "text-muted-foreground",
     },
     {
+      key: "sold",
+      header: "Last sold",
+      cell: (balance) =>
+        balance.lastSoldAt ? FormatDate(balance.lastSoldAt) : "Never",
+      className: "text-muted-foreground",
+    },
+    {
       key: "updated",
       header: "Last movement",
       cell: (balance) =>
@@ -147,6 +154,11 @@ export function StockBalanceList({
         balance.lastReceivedAt
           ? BusinessDateKey(new Date(balance.lastReceivedAt))
           : "",
+    },
+    {
+      header: "Last sold",
+      value: (balance) =>
+        balance.lastSoldAt ? BusinessDateKey(new Date(balance.lastSoldAt)) : "",
     },
     { header: "Last movement", value: (balance) => balance.updatedAt ?? "" },
   ];

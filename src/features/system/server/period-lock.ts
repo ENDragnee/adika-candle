@@ -6,8 +6,8 @@ import { GetSystemSettings } from "./settings";
 // Closed periods (Epic 24). Most writes are dated "now", so the ways to
 // change a closed period are voiding or restoring one of its sales —
 // analytics drop voided sales from the day they were made — and dating
-// accepted stock or a delivery back into it (received date, 2026-12-02).
-// Both are refused on or before the lock date (business time).
+// accepted stock, a delivery (received date, 2026-12-02) or a sale (sold
+// date, 2026-12-04) back into it. All are refused on or before the lock date (business time).
 
 export function IsInLockedPeriod(
   date: Date,
@@ -24,12 +24,29 @@ export async function ResolveReceivedAt(
   dateKey: string | undefined,
   previous: Date | null = null,
 ): Promise<Date> {
+  return ResolveEntryDate(dateKey, previous, "received");
+}
+
+// The sold day picked for a sale (src/lib/sold-date.ts), checked the same
+// way as a received day.
+export async function ResolveSoldAt(
+  dateKey: string | undefined,
+  previous: Date | null = null,
+): Promise<Date> {
+  return ResolveEntryDate(dateKey, previous, "sold");
+}
+
+async function ResolveEntryDate(
+  dateKey: string | undefined,
+  previous: Date | null,
+  kind: "received" | "sold",
+): Promise<Date> {
   const now = new Date();
   if (dateKey && IsFutureDateKey(dateKey, now)) {
     throw new DomainError(
-      "The received date can't be in the future",
+      `The ${kind} date can't be in the future`,
       400,
-      "RECEIVED_DATE_IN_FUTURE",
+      kind === "sold" ? "SOLD_DATE_IN_FUTURE" : "RECEIVED_DATE_IN_FUTURE",
     );
   }
   const receivedAt = ReceivedAtFromDateKey(dateKey, now);
@@ -39,7 +56,7 @@ export async function ResolveReceivedAt(
   );
   if (locked) {
     throw new DomainError(
-      `The books are closed through ${periodLock.lockedThrough}, so stock can't be dated on or before then. An administrator can reopen the period on the System page.`,
+      `The books are closed through ${periodLock.lockedThrough}, so ${kind === "sold" ? "a sale" : "stock"} can't be dated on or before then. An administrator can reopen the period on the System page.`,
       409,
       "PERIOD_LOCKED",
       { lockedThrough: periodLock.lockedThrough },

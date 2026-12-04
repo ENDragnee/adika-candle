@@ -187,6 +187,7 @@ describe("UsePackagingForSale", () => {
     referenceCode: "R1",
     cartonMaterialId: "crt",
     packetMaterialId: "pkt",
+    soldAt: new Date("2026-12-01T08:00:00Z"),
     createdById: "u1",
   };
 
@@ -262,6 +263,7 @@ describe("ReversePackagingForSale", () => {
     referenceCode: "R1",
     cartonMaterialId: "crt",
     packetMaterialId: "pkt",
+    soldAt: new Date("2026-12-01T08:00:00Z"),
     createdById: "u1",
   };
 

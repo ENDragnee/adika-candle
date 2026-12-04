@@ -16,22 +16,27 @@ import { BusinessDateKey } from "@/lib/business-time";
 import { FormatDate } from "@/lib/format";
 import { ReceivedDateField } from "./received-date-field";
 
-// Corrects the day accepted stock or a delivery came in. Shared by the
-// stock and material histories and the recent-receipts lists. Only the
+// Corrects the day accepted stock or a delivery came in, or (kind
+// "sold") the day a sale was made. Shared by the stock and material
+// histories, the recent-receipts lists and the sale details. Only the
 // date changes; the quantity and balances stay as recorded.
 export function ChangeReceivedDateDialog({
   itemLabel,
   receivedAt,
   onSubmit,
   isPending,
+  kind = "received",
 }: {
-  // "5 crt of Marel" — what was received.
+  // "5 crt of Marel" — what was received (or sold).
   itemLabel: string;
-  // The entry's current received day (its receivedAt, or createdAt).
+  // The entry's current received (or sold) day: receivedAt / soldAt, or
+  // createdAt.
   receivedAt: string;
   onSubmit: (receivedDate: string) => Promise<unknown>;
   isPending: boolean;
+  kind?: "received" | "sold";
 }) {
+  const word = kind === "sold" ? "sold" : "received";
   const current = BusinessDateKey(new Date(receivedAt));
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(current);
@@ -53,8 +58,8 @@ export function ChangeReceivedDateDialog({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Change the received date of ${itemLabel}`}
-          title="Change received date"
+          aria-label={`Change the ${word} date of ${itemLabel}`}
+          title={`Change ${word} date`}
         >
           <CalendarBlankIcon />
         </Button>
@@ -62,16 +67,17 @@ export function ChangeReceivedDateDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Change received date</DialogTitle>
+            <DialogTitle>Change {word} date</DialogTitle>
             <DialogDescription>
               {itemLabel}, now dated {FormatDate(receivedAt)}. Only the date
               changes — the quantity and balances stay as recorded.
             </DialogDescription>
           </DialogHeader>
           <ReceivedDateField
-            id="change-received-date"
+            id={`change-${word}-date`}
             value={date}
             onChange={setDate}
+            kind={kind}
           />
           <DialogFooter>
             <Button

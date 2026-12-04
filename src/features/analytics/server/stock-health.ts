@@ -8,6 +8,7 @@ import {
 import { TrailingWindowStart } from "@/lib/business-time";
 import { KgToCartons } from "@/lib/packing";
 import { prisma } from "@/lib/prisma";
+import { SoldBetweenWhere } from "@/lib/sold-date";
 
 export const STOCK_VELOCITY_WINDOW_DAYS = 30;
 
@@ -66,7 +67,9 @@ export async function LoadStockHealthInput(now = new Date()) {
     }),
     prisma.sale.groupBy({
       by: ["productId"],
-      where: { createdAt: { gte: windowStart }, voidedAt: null },
+      where: {
+        AND: [SoldBetweenWhere({ gte: windowStart }), { voidedAt: null }],
+      },
       _sum: { quantityKg: true },
     }),
   ]);

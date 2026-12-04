@@ -12,6 +12,42 @@ undo.
 
 ---
 
+## 2026-12-04 — Sold dates on sales
+
+**Decided:** a sale takes a "Sold on" day, like accepted stock and
+deliveries take a received day. It is stored in a new nullable
+`Sale.soldAt` and copied to the sale's SALE stock entry and SALE_USE
+packaging entries (`soldAt` on both ledger tables). `EffectiveDate` is
+now `receivedAt ?? soldAt ?? createdAt`, so `DatedByReceipt` and
+`ReceivedSinceWhere` handle sale entries with no change to the
+production report.
+
+- **Why:** a sale made on the Inventory Manager's day off was entered the
+  next working day and counted on the wrong day, in sales and in stock.
+- **Sales metrics moved to the sold day:** the sales list date filter,
+  Dashboard trend and "today", Profitability, Best sellers, the Stock
+  Health sales velocity, and "sold today" on the stock summary. This
+  reverses the 2026-12-03 note that sales-only metrics stay on
+  `createdAt`. Filters use `SoldBetweenWhere` / `SoldOnDaysWhere`
+  (`src/lib/sold-date.ts`).
+- **Stays on `createdAt`:** list order (newest entered first), ledger
+  order and `balanceAfterKg`, and the SALE_VOID / SALE_RESTORE entries,
+  which happen when the void or restore is done. Loan transactions keep
+  `createdAt`: receivables are balances, not daily figures.
+- **Changing it later:** `PATCH /api/v1/sales/[id]/sold-date`
+  (`sale:create`), from the sale details. It moves the SALE and SALE_USE
+  entries with it. Refused on a voided sale (it counts nowhere), in the
+  future, and into or out of a closed period. Void and restore check the
+  closed period against the sold day.
+- **Last sold:** stock balances, and packaging balances, carry
+  `lastSoldAt`, the latest sold day of live (not voided) sales, shown
+  next to "Last received".
+- **Rejected:** writing the sold day into the ledger's `receivedAt`. It
+  would have needed no new column, but "received" on a sale entry is
+  misleading and `lastReceivedAt` filters by type anyway.
+
+---
+
 ## 2026-12-03 — Where the received date is used (and where it isn't)
 
 **Decided:** we checked every place that dates stock or material

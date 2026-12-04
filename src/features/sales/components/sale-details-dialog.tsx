@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChangeReceivedDateDialog } from "@/components/inventory/change-received-date-dialog";
 import {
   Dialog,
   DialogContent,
@@ -10,8 +11,14 @@ import {
 } from "@/components/ui/dialog";
 import { ToneBadge } from "@/components/ui/tone-badge";
 import { useSaleUnitMode } from "@/lib/feature-flags/use-flags";
-import { FormatDateTime, FormatMoney, FormatPercent } from "@/lib/format";
+import {
+  FormatDate,
+  FormatDateTime,
+  FormatMoney,
+  FormatPercent,
+} from "@/lib/format";
 import { FormatPackingBreakdown, FormatSaleQuantity } from "@/lib/packing";
+import { useChangeSoldDate } from "../hooks/use-sales";
 import { PAYMENT_TYPE_META, SaleUnitPriceLabel } from "../labels";
 import type { SaleDTO } from "../validators/sale.schema";
 
@@ -38,16 +45,22 @@ export function SaleDetailsDialog({
   onOpenChange,
   linkBase,
   canSeeCost,
+  canChangeDate = false,
 }: {
   sale: SaleDTO;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // sale:create, on a live sale outside a closed period: shows the
+  // change-sold-date button.
+  canChangeDate?: boolean;
   // "/manager" or "/inventory" — where product/customer links point.
   linkBase: string;
   // product:cost. Without it the API sends no cost, and Profit is hidden.
   canSeeCost: boolean;
 }) {
   const mode = useSaleUnitMode();
+  const changeSoldDate = useChangeSoldDate(sale.id);
+  const soldAt = sale.soldAt ?? sale.createdAt;
   const quantity = FormatSaleQuantity(sale, mode);
   const breakdown = FormatPackingBreakdown(sale.cartons);
   const cost =
@@ -79,6 +92,20 @@ export function SaleDetailsDialog({
           </div>
         )}
         <dl className="text-sm">
+          <Row label="Sold on">
+            <span className="inline-flex items-center gap-1">
+              {FormatDate(soldAt)}
+              {canChangeDate && !sale.voidedAt && (
+                <ChangeReceivedDateDialog
+                  kind="sold"
+                  itemLabel={`sale ${sale.referenceCode}`}
+                  receivedAt={soldAt}
+                  onSubmit={(soldDate) => changeSoldDate.mutateAsync(soldDate)}
+                  isPending={changeSoldDate.isPending}
+                />
+              )}
+            </span>
+          </Row>
           <Row label="Product">
             {linkBase === "/manager" ? (
               <Link

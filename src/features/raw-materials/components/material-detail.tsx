@@ -94,6 +94,18 @@ export function MaterialDetail({
               </span>
             </CardContent>
           </Card>
+          {kind !== "GENERAL" && (
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">Last sold</span>
+                <span className="text-lg font-semibold">
+                  {balance.lastSoldAt
+                    ? FormatDate(balance.lastSoldAt)
+                    : "Never"}
+                </span>
+              </CardContent>
+            </Card>
+          )}
           <Card size="sm">
             <CardContent className="flex flex-col gap-1">
               <span className="text-xs text-muted-foreground">

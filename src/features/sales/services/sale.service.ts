@@ -1,5 +1,6 @@
 import { axiosInstance } from "@/lib/axios";
 import type { Paginated, PaginationParams } from "@/lib/pagination";
+import type { ChangeSoldDateInput } from "@/lib/sold-date";
 import type {
   CreateSaleInput,
   RestoreSaleInput,
@@ -40,6 +41,18 @@ export async function RestoreSale(
 ): Promise<SaleDTO> {
   const { data } = await axiosInstance.post<SaleDTO>(
     `/api/v1/sales/${id}/restore`,
+    input,
+  );
+  return data;
+}
+
+// Corrects the day a sale was made (PATCH /api/v1/sales/[id]/sold-date).
+export async function ChangeSoldDate(
+  id: string,
+  input: ChangeSoldDateInput,
+): Promise<SaleDTO> {
+  const { data } = await axiosInstance.patch<SaleDTO>(
+    `/api/v1/sales/${id}/sold-date`,
     input,
   );
   return data;

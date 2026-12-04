@@ -29,35 +29,42 @@ export function ReceivedAtFromDateKey(
   return StartOfBusinessDate(dateKey);
 }
 
-// The date reports and lists file an entry under: its received day when
-// one was set, otherwise when it was recorded.
-export function EffectiveDate(entry: {
-  receivedAt: Date | null;
+// When something actually happened, as opposed to when it was entered.
+// receivedAt is set on stock and deliveries that came in; soldAt on sales
+// and their SALE / SALE_USE ledger entries (src/lib/sold-date.ts). An
+// entry never has both.
+export interface EntryDates {
+  receivedAt?: Date | null;
+  soldAt?: Date | null;
   createdAt: Date;
-}): Date {
-  return entry.receivedAt ?? entry.createdAt;
+}
+
+// The date reports and lists file an entry (or a sale) under: its
+// received or sold day when one was set, otherwise when it was recorded.
+export function EffectiveDate(entry: EntryDates): Date {
+  return entry.receivedAt ?? entry.soldAt ?? entry.createdAt;
 }
 
 // Ledger entries with createdAt replaced by their EffectiveDate, so date
 // math written against createdAt (period buckets, opening/closing) files
-// each one under the day it came in. For reports only: the ledgers
-// themselves keep the real createdAt order, so balanceAfterKg reads in
-// sequence.
-export function DatedByReceipt<
-  T extends { receivedAt: Date | null; createdAt: Date },
->(entries: T[]): T[] {
+// each one under the day it came in (or was sold). For reports only: the
+// ledgers themselves keep the real createdAt order, so balanceAfterKg
+// reads in sequence.
+export function DatedByReceipt<T extends EntryDates>(entries: T[]): T[] {
   return entries.map((entry) => ({
     ...entry,
     createdAt: EffectiveDate(entry),
   }));
 }
 
-// Prisma `where` for "dated on or after `since`" by EffectiveDate.
+// Prisma `where` for ledger entries "dated on or after `since`" by
+// EffectiveDate (received day, else sold day, else createdAt).
 export function ReceivedSinceWhere(since: Date) {
   return {
     OR: [
       { receivedAt: { gte: since } },
-      { receivedAt: null, createdAt: { gte: since } },
+      { receivedAt: null, soldAt: { gte: since } },
+      { receivedAt: null, soldAt: null, createdAt: { gte: since } },
     ],
   };
 }
