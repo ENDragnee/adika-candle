@@ -202,6 +202,11 @@ export const RawMaterialLedgerEntrySchema = z.object({
   receivedAt: z.iso.datetime().nullable(),
   // SALE_USE: the day the sale was made (Sale.soldAt). Null otherwise.
   soldAt: z.iso.datetime().nullable(),
+  // Set once a Manager corrected a mistyped quantity (a delivery, or the
+  // wax used by corrected stock): what was first entered, when and why.
+  originalQuantityKg: z.string().nullable(),
+  correctedAt: z.iso.datetime().nullable(),
+  correctionReason: z.string().nullable(),
 });
 
 export type RawMaterialLedgerEntryDTO = z.infer<
@@ -240,6 +245,9 @@ export function ToRawMaterialLedgerEntryDTO(
     createdAt: entry.createdAt.toISOString(),
     receivedAt: entry.receivedAt?.toISOString() ?? null,
     soldAt: entry.soldAt?.toISOString() ?? null,
+    originalQuantityKg: entry.originalQuantityKg?.toString() ?? null,
+    correctedAt: entry.correctedAt?.toISOString() ?? null,
+    correctionReason: entry.correctionReason,
   };
 }
 

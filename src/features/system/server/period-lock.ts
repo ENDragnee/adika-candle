@@ -79,3 +79,17 @@ export async function AssertPeriodOpen(
     );
   }
 }
+
+// A quantity correction (2026-12-04) changes what an entry's day reports,
+// so it is refused for entries dated on or before the lock date.
+export async function AssertEntryPeriodOpen(date: Date): Promise<void> {
+  const { periodLock } = await GetSystemSettings();
+  if (IsInLockedPeriod(date, periodLock.lockedThrough)) {
+    throw new DomainError(
+      `The books are closed through ${periodLock.lockedThrough}, so an entry from then can't be corrected. An administrator can reopen the period on the System page.`,
+      409,
+      "PERIOD_LOCKED",
+      { lockedThrough: periodLock.lockedThrough },
+    );
+  }
+}

@@ -2,6 +2,10 @@
 
 import { ReceivedDateCell } from "@/components/inventory/change-received-date-dialog";
 import {
+  CorrectableQuantityCell,
+  CorrectQuantityDialog,
+} from "@/components/inventory/correct-quantity-dialog";
+import {
   DataTable,
   type DataTableColumn,
   TableSkeleton,
@@ -12,10 +16,12 @@ import type { ExportColumn } from "@/lib/export/export-column";
 import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatDate, FormatDateTime } from "@/lib/format";
 import { FormatPacking, FormatPackingBreakdown } from "@/lib/packing";
+import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
 import { usePagination } from "@/lib/use-pagination";
 import { cn } from "@/lib/utils";
 import {
   useChangeStockReceivedDate,
+  useCorrectStockQuantity,
   useProductLedger,
 } from "../hooks/use-stock";
 import { STOCK_ENTRY_META } from "../labels";
@@ -24,6 +30,7 @@ import type { StockLedgerEntryDTO } from "../validators/stock.schema";
 
 function BuildColumns(
   changeDate: ChangeDate | null,
+  correct: Correct | null,
 ): DataTableColumn<StockLedgerEntryDTO>[] {
   return [
     {
@@ -64,16 +71,44 @@ function BuildColumns(
     {
       key: "change",
       header: "Change",
-      cell: (entry) => (
-        <span
-          className={cn(
-            "font-medium tabular-nums",
-            Number(entry.quantityKg) < 0 && "text-muted-foreground",
-          )}
-        >
-          {FormatPacking(entry.quantityCartons, "CARTON", { signed: true })}
-        </span>
-      ),
+      cell: (entry) =>
+        entry.type === "ACCEPT" ? (
+          <CorrectableQuantityCell
+            text={FormatPacking(entry.quantityCartons, "CARTON", {
+              signed: true,
+            })}
+            original={
+              entry.originalQuantityCartons
+                ? FormatPacking(entry.originalQuantityCartons, "CARTON")
+                : null
+            }
+            correctionReason={entry.correctionReason}
+            dialog={
+              correct && (
+                <CorrectQuantityDialog
+                  itemLabel={`Stock received ${FormatDate(entry.receivedAt ?? entry.createdAt)}`}
+                  current={Number(entry.quantityCartons)}
+                  unit={{ short: "crt", whole: false }}
+                  format={(value, options) =>
+                    FormatPacking(value, "CARTON", options)
+                  }
+                  extraNote="The wax it used is corrected too."
+                  onSubmit={(input) => correct.run(entry.id, input)}
+                  isPending={correct.isPending}
+                />
+              )
+            }
+          />
+        ) : (
+          <span
+            className={cn(
+              "font-medium tabular-nums",
+              Number(entry.quantityKg) < 0 && "text-muted-foreground",
+            )}
+          >
+            {FormatPacking(entry.quantityCartons, "CARTON", { signed: true })}
+          </span>
+        ),
       className: "text-right",
     },
     {
@@ -88,7 +123,10 @@ function BuildColumns(
       cell: (entry) => (
         <span className="flex flex-col text-muted-foreground">
           {entry.note && <span className="text-xs">{entry.note}</span>}
-          {!entry.note && "—"}
+          {entry.correctionReason && (
+            <span className="text-xs">Corrected: {entry.correctionReason}</span>
+          )}
+          {!entry.note && !entry.correctionReason && "—"}
         </span>
       ),
       className: "max-w-72 whitespace-normal",
@@ -123,6 +161,11 @@ const exportColumns: ExportColumn<StockLedgerEntryDTO>[] = [
     value: (entry) => entry.balanceAfterCartons,
   },
   { header: "Note", value: (entry) => entry.note ?? "" },
+  {
+    header: "First entered (crt)",
+    value: (entry) => entry.originalQuantityCartons ?? "",
+  },
+  { header: "Correction", value: (entry) => entry.correctionReason ?? "" },
   { header: "By", value: (entry) => entry.createdByName ?? "" },
 ];
 
@@ -131,18 +174,27 @@ type ChangeDate = {
   isPending: boolean;
 };
 
+type Correct = {
+  run: (entryId: string, input: CorrectQuantityInput) => Promise<unknown>;
+  isPending: boolean;
+};
+
 // `canChangeDate` (stock:accept): accepted rows get a button to correct
-// the day the stock came in.
+// the day the stock came in. `canCorrect` (stock:adjust): they also get a
+// button to fix a mistyped quantity.
 export function StockLedger({
   productId,
   canChangeDate,
+  canCorrect = false,
 }: {
   productId: string;
   canChangeDate: boolean;
+  canCorrect?: boolean;
 }) {
   const pager = usePagination();
   const { data: result, isLoading } = useProductLedger(productId, pager.params);
   const changeReceivedDate = useChangeStockReceivedDate();
+  const correctQuantity = useCorrectStockQuantity();
   const columns = BuildColumns(
     canChangeDate
       ? {
@@ -153,6 +205,13 @@ export function StockLedger({
               receivedDate,
             }),
           isPending: changeReceivedDate.isPending,
+        }
+      : null,
+    canCorrect
+      ? {
+          run: (entryId, input) =>
+            correctQuantity.mutateAsync({ productId, entryId, input }),
+          isPending: correctQuantity.isPending,
         }
       : null,
   );

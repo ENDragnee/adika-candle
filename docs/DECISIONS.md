@@ -12,6 +12,46 @@ undo.
 
 ---
 
+## 2026-12-04 — Correcting a mistyped quantity
+
+**What:** the Manager (`stock:adjust`) can fix the quantity on accepted
+stock (ACCEPT) and on a material delivery (RECEIVED) from the stock and
+material histories (pencil button on the row). `PATCH
+/api/v1/stock/[productId]/ledger/[entryId]/quantity` and
+`/api/v1/raw-materials/[id]/ledger/[entryId]/quantity`, body `{ quantity,
+reason }` (crt for stock, the material's unit otherwise). The entry is
+changed **in place**: the cached balance and the `balanceAfterKg` of that
+entry and every later one move by the difference. Correcting accepted
+stock moves the wax CONSUMED entry it wrote (`stockEntryId`) the same way.
+The row keeps `originalQuantityKg` (first figure ever entered),
+`correctedAt`, `correctedById`, `correctionReason`; correcting back to the
+first figure clears them. The activity log (WARN) records every step,
+from → to and why.
+
+**Why in place, not a new ADJUSTMENT:** a stock count already exists and
+adds a signed ADJUSTMENT. That fixes the balance but leaves the wrong
+figure in Received / Production (Analytics → Production and the wax check
+sum ACCEPT and RECEIVED entries by received day) and in "produced today".
+A typo should be fixed where it was made so every report reads right. This
+is the one exception to "append-only ledger"; the original figure stays on
+the row and in the activity log, so nothing is lost.
+
+**Rules:**
+- Only ACCEPT and RECEIVED. Sales are fixed by void + re-record; wax used
+  and packaging follow from those; anything else is a stock count.
+- Refused in a closed period (`AssertEntryPeriodOpen`, by the entry's
+  `EffectiveDate`).
+- More cartons need the wax (409 `INSUFFICIENT_WAX`, like accepting).
+  Lowering a delivery below what's left is refused (409
+  `MATERIAL_ALREADY_USED`): the shelf disagrees with more than one entry,
+  so a count is the right fix. Lowering accepted stock may leave stock
+  negative (shown as Negative, like an oversell), since the sales after it
+  really happened.
+- Same quantity: 400 `NO_CHANGE`. Zero is allowed (entered by mistake).
+- "Later" means `createdAt` greater than the entry's; the balance moves
+  first (atomic increment holds the row lock), so concurrent writes can't
+  interleave.
+
 ## 2026-12-04 — Sold dates on sales
 
 **Decided:** a sale takes a "Sold on" day, like accepted stock and

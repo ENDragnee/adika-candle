@@ -96,6 +96,16 @@ Change it with `PATCH /api/v1/sales/[id]/sold-date` (`sale:create`)
 from the sale details. Balances carry `lastSoldAt` ("Last sold"). Run
 `pnpm db:push`. See DECISIONS.
 
+**Quantity corrections (2026-12-04):** the Manager (`stock:adjust`) fixes
+a mistyped quantity on accepted stock or a material delivery from the
+history row (pencil button). `PATCH …/stock/[productId]/ledger/[entryId]/quantity`
+and `…/raw-materials/[id]/ledger/[entryId]/quantity` (`CorrectStockQuantity`,
+`CorrectMaterialReceipt`). The entry changes in place, every later
+`balanceAfterKg` shifts, and accepted stock's wax follows. Rows keep
+`originalQuantityKg` / `correctionReason`. Closed periods refuse it. Use a
+stock count for a shelf that disagrees. Run `pnpm db:push`. See
+DECISIONS, "Correcting a mistyped quantity".
+
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
 runway, crt, pkt, Wax check (crt added 2026-11-30, same layout as pkt:

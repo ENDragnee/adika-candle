@@ -1,5 +1,16 @@
-import { ConsumeWaxForProduction } from "@/features/raw-materials/server/material-movements";
-import { ResolveReceivedAt } from "@/features/system/server/period-lock";
+import {
+  ConsumeWaxForProduction,
+  CorrectionFields,
+  RewriteMaterialEntryQuantity,
+} from "@/features/raw-materials/server/material-movements";
+import {
+  ShortageAfter,
+  ShortageError,
+} from "@/features/raw-materials/server/material-shortage";
+import {
+  AssertEntryPeriodOpen,
+  ResolveReceivedAt,
+} from "@/features/system/server/period-lock";
 import { Prisma } from "@/generated/prisma/client";
 import { KgFromCartons } from "@/lib/carton-decimal";
 import { ApplyStockDelta } from "@/lib/ledger-balance";
@@ -154,4 +165,100 @@ export async function ChangeStockReceivedDate(input: {
     });
   });
   return { previous, entry: updated };
+}
+
+// Corrects mistyped accepted stock (ACCEPT entries only, 2026-12-04 — see
+// docs/DECISIONS.md, "Correcting a mistyped quantity"). The entry takes
+// the right number of cartons in place; the stock balance and every later
+// entry's balanceAfterKg move by the difference, and the wax it used is
+// corrected the same way, so Analytics → Production and the wax check
+// file the right figures under the day it came in. More cartons need the
+// wax to cover them (409 INSUFFICIENT_WAX, like accepting stock). Fewer
+// cartons may leave stock negative when some was sold since; that is
+// shown as Negative, the same as an oversell. Returns the quantity before
+// and the updated entry, for the activity log.
+export async function CorrectStockQuantity(input: {
+  productId: string;
+  entryId: string;
+  cartons: number;
+  reason: string;
+  correctedById: string;
+}) {
+  const entry = await prisma.stockLedgerEntry.findUnique({
+    where: { id: input.entryId },
+    include: { product: true, waxEntries: true },
+  });
+  if (!entry || entry.productId !== input.productId) {
+    throw new DomainError("Entry not found", 404, "NOT_FOUND");
+  }
+  if (entry.type !== "ACCEPT") {
+    throw new DomainError(
+      "Only accepted stock's quantity can be corrected. Void a sale, or record a stock count, for anything else",
+      400,
+      "NOT_A_RECEIPT",
+    );
+  }
+  await AssertEntryPeriodOpen(EffectiveDate(entry));
+  const cartons = new Prisma.Decimal(input.cartons);
+  const quantityKg = KgFromCartons(cartons, entry.product.cartonSize);
+  const delta = quantityKg.minus(entry.quantityKg);
+  if (delta.isZero()) {
+    throw new DomainError(
+      "That's the quantity already recorded",
+      400,
+      "NO_CHANGE",
+    );
+  }
+  const correction = {
+    reason: input.reason,
+    correctedById: input.correctedById,
+    at: new Date(),
+  };
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await ApplyStockDelta(tx, entry.productId, delta);
+    await tx.stockLedgerEntry.updateMany({
+      where: { productId: entry.productId, createdAt: { gt: entry.createdAt } },
+      data: { balanceAfterKg: { increment: delta } },
+    });
+    const corrected = await tx.stockLedgerEntry.update({
+      where: { id: entry.id },
+      data: {
+        quantityKg,
+        balanceAfterKg: { increment: delta },
+        inputQuantity: cartons,
+        ...CorrectionFields(entry, quantityKg, correction),
+      },
+      include: WITH_CARTON_SIZE_INCLUDE,
+    });
+
+    // The wax this stock used: one kg of wax per kg of candles, so it
+    // moves by the same delta (more stock, more wax used).
+    for (const wax of entry.waxEntries) {
+      if (wax.type !== "CONSUMED") continue;
+      const { balanceAfter } = await RewriteMaterialEntryQuantity(
+        tx,
+        wax,
+        wax.quantityKg.plus(delta),
+        delta.negated(),
+        correction,
+        `Made ${cartons.toString()} crt of ${entry.product.name}`,
+      );
+      if (delta.isPositive() && balanceAfter.isNegative()) {
+        const material = await tx.rawMaterial.findUniqueOrThrow({
+          where: { id: wax.materialId },
+        });
+        const shortage = ShortageAfter(material, delta, balanceAfter);
+        if (shortage) {
+          throw ShortageError(
+            "INSUFFICIENT_WAX",
+            "Not enough wax for the extra stock. Record the wax delivery first",
+            [shortage],
+          );
+        }
+      }
+    }
+    return corrected;
+  });
+  return { previousQuantityKg: entry.quantityKg, entry: updated };
 }

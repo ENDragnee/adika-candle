@@ -10,9 +10,11 @@ import { toast } from "sonner";
 import type { PaginationParams } from "@/lib/pagination";
 import { Invalidate } from "@/lib/query-invalidation";
 import { qk } from "@/lib/query-keys";
+import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
 import type { StockCountInput } from "@/lib/schemas/stock-count.schema";
 import {
   ChangeMaterialReceivedDate,
+  CorrectMaterialReceipt,
   FetchMaterialLedger,
   FetchMaterialReceipts,
   RecordMaterialActivity,
@@ -92,5 +94,27 @@ export function useChangeMaterialReceivedDate() {
       toast.success("Received date changed");
     },
     meta: { errorTitle: "Couldn't change the received date" },
+  });
+}
+
+// Fixes a mistyped delivery in place.
+export function useCorrectMaterialReceipt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      materialId,
+      entryId,
+      input,
+    }: {
+      materialId: string;
+      entryId: string;
+      input: CorrectQuantityInput;
+    }) => CorrectMaterialReceipt(materialId, entryId, input),
+    onSuccess: () => {
+      Invalidate(queryClient, "material");
+      toast.success("Quantity corrected");
+    },
+    meta: { errorTitle: "Couldn't correct the quantity" },
   });
 }

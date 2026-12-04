@@ -2,6 +2,10 @@
 
 import { ReceivedDateCell } from "@/components/inventory/change-received-date-dialog";
 import {
+  CorrectableQuantityCell,
+  CorrectQuantityDialog,
+} from "@/components/inventory/correct-quantity-dialog";
+import {
   DataTable,
   type DataTableColumn,
   TableSkeleton,
@@ -11,9 +15,11 @@ import { ToneBadge } from "@/components/ui/tone-badge";
 import type { ExportColumn } from "@/lib/export/export-column";
 import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { FormatDate, FormatDateTime } from "@/lib/format";
+import type { CorrectQuantityInput } from "@/lib/schemas/quantity-correction.schema";
 import { usePagination } from "@/lib/use-pagination";
 import {
   useChangeMaterialReceivedDate,
+  useCorrectMaterialReceipt,
   useMaterialLedger,
 } from "../hooks/use-material-activity";
 import { MATERIAL_ENTRY_META, MaterialEntryDelta } from "../labels";
@@ -30,9 +36,15 @@ type ChangeDate = {
   isPending: boolean;
 };
 
+type Correct = {
+  run: (entryId: string, input: CorrectQuantityInput) => Promise<unknown>;
+  isPending: boolean;
+};
+
 function BuildColumns(
   kind: RawMaterialKind,
   changeDate: ChangeDate | null,
+  correct: Correct | null,
 ): DataTableColumn<RawMaterialLedgerEntryDTO>[] {
   return [
     {
@@ -74,13 +86,37 @@ function BuildColumns(
       key: "change",
       header: "Change",
       cell: (entry) => (
-        <span className="font-medium tabular-nums">
-          {FormatMaterialQuantity(
+        <CorrectableQuantityCell
+          text={FormatMaterialQuantity(
             MaterialEntryDelta(entry.type, entry.quantityKg),
             kind,
             { signed: true },
           )}
-        </span>
+          original={
+            entry.originalQuantityKg
+              ? FormatMaterialQuantity(entry.originalQuantityKg, kind)
+              : null
+          }
+          correctionReason={entry.correctionReason}
+          dialog={
+            correct &&
+            entry.type === "RECEIVED" && (
+              <CorrectQuantityDialog
+                itemLabel={`Delivery received ${FormatDate(entry.receivedAt ?? entry.createdAt)}`}
+                current={Number(entry.quantityKg)}
+                unit={{
+                  short: MATERIAL_KIND_META[kind].unit,
+                  whole: kind !== "GENERAL",
+                }}
+                format={(value, options) =>
+                  FormatMaterialQuantity(value, kind, options)
+                }
+                onSubmit={(input) => correct.run(entry.id, input)}
+                isPending={correct.isPending}
+              />
+            )
+          }
+        />
       ),
       className: "text-right",
     },
@@ -93,7 +129,15 @@ function BuildColumns(
     {
       key: "note",
       header: "Note",
-      cell: (entry) => entry.note ?? "—",
+      cell: (entry) => (
+        <span className="flex flex-col">
+          {entry.note && <span>{entry.note}</span>}
+          {entry.correctionReason && (
+            <span className="text-xs">Corrected: {entry.correctionReason}</span>
+          )}
+          {!entry.note && !entry.correctionReason && "—"}
+        </span>
+      ),
       className: "max-w-72 whitespace-normal text-muted-foreground",
     },
     {
@@ -132,21 +176,30 @@ function BuildExportColumns(
       value: (entry) => entry.balanceAfterKg,
     },
     { header: "Note", value: (entry) => entry.note ?? "" },
+    {
+      header: `First entered (${unit})`,
+      value: (entry) => entry.originalQuantityKg ?? "",
+    },
+    { header: "Correction", value: (entry) => entry.correctionReason ?? "" },
     { header: "By", value: (entry) => entry.createdByName ?? "" },
   ];
 }
 
 // `canChangeDate` (raw-material:record or :manage): delivery rows get a
 // button to correct the day they arrived. Wax used by accepted stock shows
-// that stock's received day and moves with it.
+// that stock's received day and moves with it. `canCorrect`
+// (stock:adjust): delivery rows also get a button to fix a mistyped
+// quantity; wax used by corrected stock shows what was first entered.
 export function MaterialLedger({
   materialId,
   kind,
   canChangeDate,
+  canCorrect = false,
 }: {
   materialId: string;
   kind: RawMaterialKind;
   canChangeDate: boolean;
+  canCorrect?: boolean;
 }) {
   const pager = usePagination();
   const { data: result, isLoading } = useMaterialLedger(
@@ -154,6 +207,7 @@ export function MaterialLedger({
     pager.params,
   );
   const changeReceivedDate = useChangeMaterialReceivedDate();
+  const correctQuantity = useCorrectMaterialReceipt();
   const columns = BuildColumns(
     kind,
     canChangeDate
@@ -165,6 +219,13 @@ export function MaterialLedger({
               receivedDate,
             }),
           isPending: changeReceivedDate.isPending,
+        }
+      : null,
+    canCorrect
+      ? {
+          run: (entryId, input) =>
+            correctQuantity.mutateAsync({ materialId, entryId, input }),
+          isPending: correctQuantity.isPending,
         }
       : null,
   );
