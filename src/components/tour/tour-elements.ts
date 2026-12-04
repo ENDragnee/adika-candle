@@ -6,6 +6,26 @@
 // match in DOM order.
 const ACCOUNT_TRIGGER_TOUR_ID = "account-trigger";
 
+// The mobile bottom bar's "More" button. Nav links folded into its menu
+// aren't visible until it opens, so their tour steps point here instead.
+const NAV_MORE_TOUR_ID = "nav-more";
+
+// Every other element the tour points at. Each is rendered whenever its
+// page is open by someone holding the step's permission (see
+// tour-steps.ts) — never a loading-dependent or per-row element.
+const TOUR_TARGETS = {
+  topBar: "topbar",
+  bell: "notification-bell",
+  acceptStock: "accept-stock-trigger",
+  recordSale: "record-sale-trigger",
+  receiveMaterial: "receive-material-trigger",
+  createProduct: "create-product-trigger",
+  stockReceipts: "stock-receipts",
+  materialReceipts: "material-receipts",
+  analyticsTabs: "analytics-tabs",
+  settingsLinks: "settings-links",
+} as const;
+
 // An element's own computed `display` says nothing about whether an
 // *ancestor* is `display: none` (AppShell's desktop <aside> hides via
 // `hidden md:flex` — the <a> inside still computes `display: flex` on
@@ -34,4 +54,10 @@ function NavTourId(href: string): string {
   return `nav${href.replace(/\//g, "-")}`;
 }
 
-export { ACCOUNT_TRIGGER_TOUR_ID, FindTourElement, NavTourId };
+export {
+  ACCOUNT_TRIGGER_TOUR_ID,
+  FindTourElement,
+  NAV_MORE_TOUR_ID,
+  NavTourId,
+  TOUR_TARGETS,
+};

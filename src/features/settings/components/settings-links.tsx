@@ -2,6 +2,7 @@
 
 import { ArrowRightIcon, FlaskIcon } from "@phosphor-icons/react";
 import Link from "next/link";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import {
   Card,
   CardDescription,
@@ -24,7 +25,7 @@ const SETTINGS_LINKS = [
 
 export function SettingsLinks() {
   return (
-    <div className="flex flex-col gap-3">
+    <div data-tour={TOUR_TARGETS.settingsLinks} className="flex flex-col gap-3">
       {SETTINGS_LINKS.map((link) => {
         const Icon = link.icon;
 

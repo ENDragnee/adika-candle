@@ -12,6 +12,50 @@ undo.
 
 ---
 
+## 2026-12-04 — Product tour built from each user's own sidebar
+
+**What:** the tour (`src/components/tour/`) is no longer two fixed
+lists (Manager, Inventory Manager). `SelectTourSteps(role,
+permissions)` (`tour-steps.ts`, tested) builds it: top bar, bell, then
+one step per sidebar item from `BuildNavRoutes` (the list the sidebar
+renders), each followed by that page's own steps from `TOUR_PAGES`,
+kept only when the user holds one of the step's permissions, then the
+account menu. It now covers accepting stock and the received day,
+recording a sale and the sold day, voiding and restoring, stock counts,
+quantity corrections, receipt lists and the "Corrected" mark,
+deliveries, analytics views, the bell and correction notices, payments
+and balance corrections, pricing, cost, alert levels, closed periods
+and sale units.
+
+- **Why from the nav, not role names:** custom roles had no tour at all
+  (`useProductTour` returned early for any role but the three built-in
+  ones), and the old lists could drift from the permission-filtered
+  sidebar. Reusing `BuildNavRoutes` means a nav step only exists when
+  its link is rendered, and a page step only when the user can open the
+  page. A test walks every single-permission custom role and checks
+  that.
+- **Page steps are keyed by href, not by feature.** The Inventory and
+  Manager pages render different things (`/inventory/stock` has the
+  receipt list; only `/manager/stock` links to the product history with
+  the pencil). A step lives on the page that really shows it, so an
+  inventory-area custom role with `sale:void` sees no void step: it has
+  no page where it could void.
+- **Nothing dynamic is targeted.** Row menus, the correction pencil and
+  detail-page buttons only exist once data loads or a row is opened;
+  pointing at them risks a hung tour. Those steps are told from the
+  list page, anchored on the top bar. New `data-tour` ids are on
+  elements always rendered for a user holding the step's permission
+  (`TOUR_TARGETS` in `tour-elements.ts`); a `Section`'s id sits on its
+  heading row, since the list under it is often taller than the screen.
+- **Mobile:** a nav link folded into the bottom bar's "More" menu isn't
+  visible, so nav steps fall back to the "More" button
+  (`fallbackTarget`, `NAV_MORE_TOUR_ID`).
+- **Considered:** targeting the pencil on a real history row by opening
+  a product detail page. Rejected: which product, and an empty history
+  would leave nothing to point at.
+
+---
+
 ## 2026-12-04 — Corrections leave "Last movement" alone
 
 **Decided:** a quantity correction shifts the cached balance with raw SQL
@@ -43,6 +87,8 @@ Accepted stock going below 0 shows a warning and "Save anyway" (allowed:
 the sales after it happened). A delivery that would go below 0 shows the
 `MATERIAL_ALREADY_USED` message inline and can't be saved
 (`belowZero="refuse"`); the server still checks.
+
+---
 
 ## 2026-12-04 — Correction notices
 

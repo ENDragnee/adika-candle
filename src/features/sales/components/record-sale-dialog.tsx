@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +22,7 @@ export function RecordSaleDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button data-tour="record-sale-trigger">
+        <Button data-tour={TOUR_TARGETS.recordSale}>
           <PlusIcon data-icon="inline-start" />
           Record sale
         </Button>

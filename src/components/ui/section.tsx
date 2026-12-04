@@ -12,8 +12,12 @@ export function Section({
   children,
   className,
   id,
+  tourId,
 }: {
   id?: string;
+  // Product-tour target (`data-tour`), see src/components/tour. Set on
+  // the heading row: a whole list is often taller than the screen.
+  tourId?: string;
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
@@ -25,7 +29,10 @@ export function Section({
       id={id}
       className={cn("flex scroll-mt-24 flex-col gap-3", className)}
     >
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div
+        data-tour={tourId}
+        className="flex flex-wrap items-end justify-between gap-2"
+      >
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-foreground">{title}</h2>
           {description && (

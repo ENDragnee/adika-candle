@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +23,7 @@ export function CreateProductTrigger() {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button data-tour="create-product-trigger">
+        <Button data-tour={TOUR_TARGETS.createProduct}>
           <PlusIcon data-icon="inline-start" />
           New product
         </Button>

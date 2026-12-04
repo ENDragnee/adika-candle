@@ -126,6 +126,15 @@ delivery lowered past what is left. Tutorial and Legend (section 5)
 explain the pencil. See DECISIONS, "Corrections leave "Last movement"
 alone".
 
+**Product tour (2026-12-04):** `SelectTourSteps(role, permissions)`
+(`src/components/tour/tour-steps.ts`, tested) builds each user's tour
+from their own sidebar (`BuildNavRoutes`) plus per-page steps in
+`TOUR_PAGES`, filtered by permission (any-of). A new sidebar page needs
+an entry there (a test fails otherwise). Point steps only at elements
+always rendered for that permission (`TOUR_TARGETS`); describe row
+menus and detail-page buttons from the list page, anchored on the top
+bar. See DECISIONS, "Product tour built from each user's own sidebar".
+
 **Material views (2026-11-28):** Analytics → Production has a view
 switcher (`?view=`): Overview, Usage over time, Material flow, Stock
 runway, crt, pkt, Wax check (crt added 2026-11-30, same layout as pkt:

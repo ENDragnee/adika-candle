@@ -4,6 +4,7 @@ import { CaretLeftIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
+import { TOUR_TARGETS } from "@/components/tour/tour-elements";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import type { AppUser } from "@/lib/auth";
 import type { NavItem } from "./nav-config";
@@ -44,7 +45,7 @@ export function TopBar({
 
   return (
     <header
-      data-tour="topbar"
+      data-tour={TOUR_TARGETS.topBar}
       className="flex items-center justify-between gap-4 border-b border-border bg-background px-4 py-3 md:px-8 md:py-4"
     >
       <div className="flex min-w-0 flex-col">
