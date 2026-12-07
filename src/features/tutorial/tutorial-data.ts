@@ -161,7 +161,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       "Sale units: the Admin chooses in System whether sales are entered in crt, pkt, or both (1 crt = 30 pkt = 240 pieces). pkt cost the crt price ÷ 30.",
       "Named customers: every sale has a customer. New buyers are added from the customer search in the Record Sale dialog.",
       "Payment Types: CASH (paid now) or LOAN ('On account' - added to what the customer owes, after any credit they have).",
-      "Immutable Snapshots: the price (and, for margin reports, the cost) is snapshotted on the sale record, never recalculated retrospectively. Only roles with 'View costs' see a sale's cost and profit.",
+      "Immutable Snapshots: the price (and, for margin reports, the cost) is snapshotted on the sale record, never recalculated retrospectively. Only roles with 'View prices' see a sale's price and total, and only roles with 'View costs' see its cost and profit. The Inventory Manager records sales by quantity and sees no prices.",
       "Oversell Guard: Selling more than the remaining stock triggers a 409 INSUFFICIENT_STOCK warning requiring explicit operator confirmation.",
       "Packaging Block: a sale that needs more crt or pkt than are on hand is refused (409 INSUFFICIENT_PACKAGING). The dialog names the short material and by how much; record the delivery under Materials first. Unlike the oversell guard, it can't be confirmed past.",
       "Void, Never Delete: Voiding a sale writes SALE_VOID stock and loan ledger entries, keeping the audit trail intact.",
@@ -178,13 +178,13 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         step: 2,
         title: "Choose product, crt and payment",
         instruction:
-          "Select the candle product (its price per crt is shown), enter the crt and/or pkt, and choose Cash or On account.",
+          "Select the candle product (its price per crt is shown if you can view prices), enter the crt and/or pkt, and choose Cash or On account.",
       },
       {
         step: 3,
         title: "Review and submit",
         instruction:
-          "Check the price per crt, credit redeemed and total. If the sale is more than what remains, confirm the oversell prompt.",
+          "Check the quantity and, if you can view prices, the price per crt, credit redeemed and total. If the sale is more than what remains, confirm the oversell prompt.",
       },
       {
         step: 4,
@@ -388,7 +388,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       "Time-Versioned: Setting a new price or cost never alters old sales; past sales retain the snapshot active when they occurred.",
       "Nullable Cost: If a product has no cost set, sales can still occur. Margin reports simply exclude uncosted sales rather than reporting an artificial 100% margin.",
       "Formula: Profit = (price per crt − cost per crt) × crt. Gross Margin % = (Profit / total) × 100.",
-      "Manager-Only: Setting prices needs 'Manage products'; seeing costs, margins and profit needs 'View costs' (product:cost). The Inventory Manager sees prices only — never costs or margins, in the app or the API.",
+      "Manager-Only: Setting prices needs 'Manage products' and 'View prices' (product:price); seeing costs, margins and profit needs 'View costs' (product:cost). The Inventory Manager sees neither prices nor costs — they accept stock and record sales by quantity, in the app and the API.",
     ],
     stepByStep: [
       {

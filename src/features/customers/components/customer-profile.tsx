@@ -2,6 +2,7 @@
 
 import { ScalesIcon, WalletIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/data-table";
 import {
@@ -18,6 +19,7 @@ import { LoanLedger } from "@/features/loans/components/loan-ledger";
 import { ManualAdjustmentForm } from "@/features/loans/components/manual-adjustment-form";
 import { RepaymentForm } from "@/features/loans/components/repayment-form";
 import { SaleList } from "@/features/sales/components/sale-list";
+import { BALANCE_PERMISSION } from "../balance-access";
 import { useCustomer } from "../hooks/use-customers";
 import { CustomerHeader } from "./customer-header";
 
@@ -39,6 +41,9 @@ export function CustomerProfile({
   canSeeCost?: boolean;
 }) {
   const { data: customer, isLoading } = useCustomer(customerId);
+  // customer:balance: the account history. Without it (the Inventory
+  // Manager) payments are still recorded, without seeing any balance.
+  const canSeeBalance = useHasPermission(BALANCE_PERMISSION);
   const [isRepaymentOpen, setIsRepaymentOpen] = useState(false);
   const [isAdjustmentOpen, setIsAdjustmentOpen] = useState(false);
 
@@ -76,7 +81,7 @@ export function CustomerProfile({
                 </DialogHeader>
                 <RepaymentForm
                   accountId={customer.loanAccountId}
-                  currentBalance={customer.loanBalance}
+                  currentBalance={customer.loanBalance ?? undefined}
                   onSuccess={() => setIsRepaymentOpen(false)}
                 />
               </DialogContent>
@@ -102,21 +107,25 @@ export function CustomerProfile({
                   </DialogHeader>
                   <ManualAdjustmentForm
                     accountId={customer.loanAccountId}
-                    currentBalance={customer.loanBalance}
+                    currentBalance={customer.loanBalance ?? undefined}
                     onSuccess={() => setIsAdjustmentOpen(false)}
                   />
                 </DialogContent>
               </Dialog>
             )}
           </div>
-          <Tabs defaultValue="account">
+          <Tabs defaultValue={canSeeBalance ? "account" : "purchases"}>
             <TabsList>
-              <TabsTrigger value="account">Account history</TabsTrigger>
+              {canSeeBalance && (
+                <TabsTrigger value="account">Account history</TabsTrigger>
+              )}
               <TabsTrigger value="purchases">Purchases</TabsTrigger>
             </TabsList>
-            <TabsContent value="account" className="pt-2">
-              <LoanLedger accountId={customer.loanAccountId} />
-            </TabsContent>
+            {canSeeBalance && (
+              <TabsContent value="account" className="pt-2">
+                <LoanLedger accountId={customer.loanAccountId} />
+              </TabsContent>
+            )}
             <TabsContent value="purchases" className="pt-2">
               <SaleList
                 customerId={customerId}

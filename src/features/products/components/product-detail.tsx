@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import { usePageHeader } from "@/components/shell/use-page-header";
 import {
   AlertDialog,
@@ -55,6 +56,7 @@ import {
 import { MAX_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { useProduct, useUpdateProduct } from "../hooks/use-products";
+import { PRICE_PERMISSION } from "../price-access";
 import { CostHistory } from "./cost-history";
 import { PriceHistory } from "./price-history";
 import { ProductPackaging } from "./product-packaging";
@@ -202,6 +204,7 @@ function ProductOverview({
   canManage: boolean;
 }) {
   const { data: product, isLoading } = useProduct(productId);
+  const canSeePrice = useHasPermission(PRICE_PERMISSION);
   const updateProduct = useUpdateProduct(productId);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -241,12 +244,16 @@ function ProductOverview({
             {CARTON_SIZE_META[product.cartonSize].description}
           </dd>
         </div>
-        <div className="flex justify-between border-b border-border pb-2">
-          <dt className="text-sm text-muted-foreground">Current price / crt</dt>
-          <dd className="text-sm font-medium">
-            {FormatMoney(product.currentPrice)}
-          </dd>
-        </div>
+        {canSeePrice && (
+          <div className="flex justify-between border-b border-border pb-2">
+            <dt className="text-sm text-muted-foreground">
+              Current price / crt
+            </dt>
+            <dd className="text-sm font-medium">
+              {FormatMoney(product.currentPrice)}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between border-b border-border pb-2">
           <dt className="text-sm text-muted-foreground">
             Low-stock alert threshold
@@ -443,9 +450,11 @@ function SummaryFact({
 function ProductSummary({
   productId,
   canSeeCost,
+  canSeePrice,
 }: {
   productId: string;
   canSeeCost: boolean;
+  canSeePrice: boolean;
 }) {
   const { data: product } = useProduct(productId);
   const { data: stock } = useStockBalances({ productId });
@@ -456,16 +465,29 @@ function ProductSummary({
   });
   const balance = stock?.data[0];
 
-  // Without product:cost the cost and margin cards are left out.
+  // Without product:cost the cost and margin cards are left out; without
+  // product:price the price card is too.
+  const cards = [
+    "remaining",
+    ...(canSeePrice ? ["price"] : []),
+    ...(canSeeCost ? ["cost", "margin"] : []),
+    "sold",
+  ];
+  const cardCount = cards.length;
   const gridClass = cn(
     "grid grid-cols-2 gap-3",
-    canSeeCost ? "lg:grid-cols-5" : "lg:grid-cols-3",
+    {
+      2: "lg:grid-cols-2",
+      3: "lg:grid-cols-3",
+      4: "lg:grid-cols-4",
+      5: "lg:grid-cols-5",
+    }[cardCount],
   );
 
   if (!product || !balance) {
     return (
       <div className={gridClass}>
-        {(canSeeCost ? [1, 2, 3, 4, 5] : [1, 2, 3]).map((slot) => (
+        {cards.map((slot) => (
           <CardSkeleton key={slot} />
         ))}
       </div>
@@ -498,12 +520,14 @@ function ProductSummary({
           {FormatPackingBreakdown(balance.quantityCartons)}
         </SummaryFact>
       </Link>
-      <SummaryFact
-        label="Price / crt"
-        hint={price === null ? "Not set — can't be sold" : undefined}
-      >
-        {FormatMoney(product.currentPrice)}
-      </SummaryFact>
+      {canSeePrice && (
+        <SummaryFact
+          label="Price / crt"
+          hint={price === null ? "Not set — can't be sold" : undefined}
+        >
+          {FormatMoney(product.currentPrice)}
+        </SummaryFact>
+      )}
       {canSeeCost && (
         <>
           <SummaryFact
@@ -524,7 +548,11 @@ function ProductSummary({
       )}
       <SummaryFact
         label="Sold, last 30 days"
-        hint={sales ? FormatMoney(sales.summary.totalAmount) : undefined}
+        hint={
+          sales && canSeePrice
+            ? FormatMoney(sales.summary.totalAmount)
+            : undefined
+        }
       >
         {sales ? FormatPacking(sales.summary.totalCartons) : "…"}
       </SummaryFact>
@@ -539,16 +567,21 @@ export function ProductDetail({
 }: {
   productId: string;
   canManage: boolean;
-  // product:cost (see ../cost-access.ts). Price stays visible either way.
+  // product:cost (see ../cost-access.ts).
   canSeeCost: boolean;
 }) {
+  // product:price (see ../price-access.ts): the price card, price row and
+  // Price history tab.
+  const canSeePrice = useHasPermission(PRICE_PERMISSION);
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const requested = searchParams.get("tab");
   // The tab lives in ?tab= so the Dashboard can link straight to e.g.
   // "Set price" for a product that has none.
   const tab: Tab =
-    TABS.includes(requested as Tab) && (canSeeCost || requested !== "costs")
+    TABS.includes(requested as Tab) &&
+    (canSeeCost || requested !== "costs") &&
+    (canSeePrice || requested !== "prices")
       ? (requested as Tab)
       : "overview";
   const { data: product } = useProduct(productId);
@@ -562,7 +595,11 @@ export function ProductDetail({
 
   return (
     <div className="flex flex-col gap-6">
-      <ProductSummary productId={productId} canSeeCost={canSeeCost} />
+      <ProductSummary
+        productId={productId}
+        canSeeCost={canSeeCost}
+        canSeePrice={canSeePrice}
+      />
       <Tabs
         value={tab}
         onValueChange={(value) =>
@@ -574,7 +611,9 @@ export function ProductDetail({
         <TabsList>
           <TabsTrigger value="overview">Details</TabsTrigger>
           <TabsTrigger value="sales">Sales</TabsTrigger>
-          <TabsTrigger value="prices">Price history</TabsTrigger>
+          {canSeePrice && (
+            <TabsTrigger value="prices">Price history</TabsTrigger>
+          )}
           {canSeeCost && <TabsTrigger value="costs">Cost history</TabsTrigger>}
         </TabsList>
         <TabsContent value="overview">
@@ -587,9 +626,11 @@ export function ProductDetail({
             canSeeCost={canSeeCost}
           />
         </TabsContent>
-        <TabsContent value="prices">
-          <PriceHistoryTab productId={productId} canManage={canManage} />
-        </TabsContent>
+        {canSeePrice && (
+          <TabsContent value="prices">
+            <PriceHistoryTab productId={productId} canManage={canManage} />
+          </TabsContent>
+        )}
         {canSeeCost && (
           <TabsContent value="costs">
             <CostHistoryTab productId={productId} canManage={canManage} />

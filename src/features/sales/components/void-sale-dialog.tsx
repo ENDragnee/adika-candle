@@ -63,9 +63,13 @@ export function VoidSaleDialog({
             </li>
             {sale.paymentType === "LOAN" && sale.customerName && (
               <li>
-                <span className="font-medium">
-                  {FormatMoney(sale.totalAmount)}
-                </span>{" "}
+                {sale.totalAmount === null ? (
+                  "Its amount"
+                ) : (
+                  <span className="font-medium">
+                    {FormatMoney(sale.totalAmount)}
+                  </span>
+                )}{" "}
                 comes off {sale.customerName}'s account.
               </li>
             )}

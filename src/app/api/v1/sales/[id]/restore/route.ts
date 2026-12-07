@@ -1,5 +1,6 @@
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
 import { RestoreSale } from "@/features/sales/server/restore-sale";
+import { SaleTotalForLog } from "@/features/sales/server/sale-total";
 import {
   type RestoreSaleInput,
   RestoreSaleInputSchema,
@@ -18,16 +19,19 @@ export const POST = CreateApiRoute<RestoreSaleInput, Params, SaleDTO>({
   schema: RestoreSaleInputSchema,
   requiresAuth: { status: true, permission: "sale:restore" },
   responseSchema: SaleSchema,
-  activity: ({ body, result }) => ({
-    type: "sales",
-    action: "sale.restore",
-    message: `Restored voided sale ${result.referenceCode} (ETB ${result.totalAmount})`,
-    severity: "WARN",
-    entityType: "sale",
-    entityId: result.id,
-    entityLabel: result.referenceCode,
-    changes: { reason: body.reason, totalAmount: result.totalAmount },
-  }),
+  activity: async ({ body, result }) => {
+    const totalAmount = await SaleTotalForLog(result);
+    return {
+      type: "sales",
+      action: "sale.restore",
+      message: `Restored voided sale ${result.referenceCode} (ETB ${totalAmount})`,
+      severity: "WARN",
+      entityType: "sale",
+      entityId: result.id,
+      entityLabel: result.referenceCode,
+      changes: { reason: body.reason, totalAmount },
+    };
+  },
   handler: async (body, session, params) => {
     const sale = await RestoreSale(
       params?.id ?? "",
@@ -37,7 +41,7 @@ export const POST = CreateApiRoute<RestoreSaleInput, Params, SaleDTO>({
     return ToSaleDTO(
       sale,
       await LoadUserNames([sale.createdById]),
-      CanSeeCost(session?.permissions),
+      MoneyAccessFor(session?.permissions),
     );
   },
 });

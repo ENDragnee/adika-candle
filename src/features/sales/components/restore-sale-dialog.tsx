@@ -60,9 +60,13 @@ export function RestoreSaleDialog({
             </li>
             {sale.paymentType === "LOAN" && sale.customerName && (
               <li>
-                <span className="font-medium">
-                  {FormatMoney(sale.totalAmount)}
-                </span>{" "}
+                {sale.totalAmount === null ? (
+                  "Its amount"
+                ) : (
+                  <span className="font-medium">
+                    {FormatMoney(sale.totalAmount)}
+                  </span>
+                )}{" "}
                 goes back on {sale.customerName}'s account.
               </li>
             )}

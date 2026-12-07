@@ -12,6 +12,75 @@ undo.
 
 ---
 
+## 2026-12-07 — Inventory Manager sees no customer balances or credit
+
+Request: "Inventory should not be able to see credits and so on. The
+system will deduct and handle it properly." Asked whether they should
+still record payments: yes, blind — they type what the customer handed
+over, the system applies it.
+
+- **New permission `customer:balance` ("View balances").** Module
+  `customer`; Manager and Admin get it from the seed, the Inventory
+  Manager doesn't. `customer:read` now means the list and purchases
+  only. Re-run `pnpm db:seed`; grant it on Roles to older custom roles
+  that should see balances.
+- **Enforced on the server.** `ToCustomerDTO(customer, showBalance)`
+  (`CanSeeBalance`, `src/features/customers/balance-access.ts`) nulls
+  `loanBalance`. `GET /customers?sort=balance` sorts by name for them,
+  since the order would give balances away. `GET
+  /loans/[accountId]/transactions` (account history) needs
+  `customer:balance` instead of `loan:record`. `POST` still takes
+  `loan:record` but returns `balanceAfter` and `change` as null; the
+  activity log reads the real `balanceAfter` back for Managers.
+- **Credit is still spent automatically.** `RecordSale` redeems credit
+  server-side as before; the Record Sale form just shows no credit
+  lines when it has no balance.
+- **UI.** Customer list loses the Balance column, the customer page
+  loses the balance card and Account history tab (opens on Purchases),
+  the customer search shows no "Owes you" line, and Record payment has
+  no before/after preview. `LoanBalance` renders "—" for a null balance.
+
+## 2026-12-07 — Inventory Manager sees no prices
+
+Request: "Hide price information from the inventory manager. They just
+accept in carton, and sell but price will not be visible to them." This
+reverses the 2026-11-27 entry below, which left prices visible to them.
+
+- **New permission `product:price` ("View prices").** Same shape as
+  `product:cost`: Manager and Admin get it from the seed's "everything"
+  lists; the Inventory Manager doesn't. `product:read` now means the
+  catalog only. Re-run `pnpm db:seed`. Custom roles made before this
+  don't get it automatically; grant it on Roles if they should see
+  prices.
+- **Enforced on the server.** `ToProductDTO` and `ToSaleDTO` now take a
+  required `MoneyAccess` (`MoneyAccessFor(session.permissions)`,
+  `src/features/products/price-access.ts`) instead of a `showCost`
+  boolean. Without `product:price`, `currentPrice`, a sale's
+  `pricePerCarton` / `pricePerPacket` / `unitPriceAtSale` /
+  `totalAmount`, and the sales list's money summary come back `null`.
+  The sale's money fields became nullable for this.
+- **`hasPrice` on products.** An unpriced product can't be sold, and the
+  Record Sale picker greys it out. It used to read that from
+  `currentPrice`, which is now null for the Inventory Manager, so the
+  DTO carries `hasPrice` for everyone. Whether a price is set is not a
+  price.
+- **Price history.** `GET /products/[id]/prices` needs `product:price`
+  (was `product:read`); `POST` needs `product:manage` and
+  `product:price`, checked in the handler like costs.
+- **Activity log keeps the amount.** Sale create/void/restore log "for
+  ETB X". The DTO handed to `activity` has no total for a caller without
+  prices, so `SaleTotalForLog` reads it again from the sale. Managers
+  read the log and still need it.
+- **UI reads the permission client-side** with
+  `useHasPermission(PRICE_PERMISSION)`: Record Sale (no price in the
+  picker, no Price/Total rows, button is just "Record sale"), `SaleList`
+  (no price line, Total column or money summary), `SaleDetailsDialog`
+  (no Price at sale / Total / Profit), void/restore dialogs ("Its
+  amount"), `ProductList` (no price or margin column) and
+  `ProductDetail` (no price card, price row or Price history tab).
+- **Customer balances followed the same day** — see "Inventory Manager
+  sees no customer balances or credit".
+
 ## 2026-12-04 — Product tour built from each user's own sidebar
 
 **What:** the tour (`src/components/tour/`) is no longer two fixed

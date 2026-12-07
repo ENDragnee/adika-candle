@@ -1,4 +1,5 @@
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
+import { SaleTotalForLog } from "@/features/sales/server/sale-total";
 import { VoidSale } from "@/features/sales/server/void-sale";
 import {
   type SaleDTO,
@@ -17,16 +18,19 @@ export const POST = CreateApiRoute<VoidSaleInput, Params, SaleDTO>({
   schema: VoidSaleInputSchema,
   requiresAuth: { status: true, permission: "sale:void" },
   responseSchema: SaleSchema,
-  activity: ({ body, result }) => ({
-    type: "sales",
-    action: "sale.void",
-    message: `Voided sale ${result.referenceCode} (ETB ${result.totalAmount})`,
-    severity: "WARN",
-    entityType: "sale",
-    entityId: result.id,
-    entityLabel: result.referenceCode,
-    changes: { reason: body.reason, totalAmount: result.totalAmount },
-  }),
+  activity: async ({ body, result }) => {
+    const totalAmount = await SaleTotalForLog(result);
+    return {
+      type: "sales",
+      action: "sale.void",
+      message: `Voided sale ${result.referenceCode} (ETB ${totalAmount})`,
+      severity: "WARN",
+      entityType: "sale",
+      entityId: result.id,
+      entityLabel: result.referenceCode,
+      changes: { reason: body.reason, totalAmount },
+    };
+  },
   handler: async (body, session, params) => {
     const sale = await VoidSale(
       params?.id ?? "",
@@ -36,7 +40,7 @@ export const POST = CreateApiRoute<VoidSaleInput, Params, SaleDTO>({
     return ToSaleDTO(
       sale,
       await LoadUserNames([sale.createdById, sale.voidedById]),
-      CanSeeCost(session?.permissions),
+      MoneyAccessFor(session?.permissions),
     );
   },
 });

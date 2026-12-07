@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import {
   DataTable,
   type DataTableColumn,
@@ -14,6 +15,7 @@ import type { ExportColumn } from "@/lib/export/export-column";
 import { FetchAllPages } from "@/lib/fetch-all-pages";
 import { useDebounce } from "@/lib/use-debounce";
 import { usePagination } from "@/lib/use-pagination";
+import { BALANCE_PERMISSION } from "../balance-access";
 import { useCustomers } from "../hooks/use-customers";
 import { FetchCustomers } from "../services/customer.service";
 import type { CustomerDTO } from "../validators/customer.schema";
@@ -29,6 +31,9 @@ export function CustomerList({
   // different base paths.
   detailHrefBase: string;
 }) {
+  // customer:balance: the Balance column (the Inventory Manager doesn't
+  // see what customers owe or have in credit).
+  const canSeeBalance = useHasPermission(BALANCE_PERMISSION);
   const [search, setSearch] = useState("");
   const pager = usePagination();
   const { setPage } = pager;
@@ -73,12 +78,18 @@ export function CustomerList({
       cell: (customer) => customer.location ?? "—",
       className: "text-muted-foreground",
     },
-    {
-      key: "balance",
-      header: "Balance",
-      cell: (customer) => <LoanBalance balance={customer.loanBalance} />,
-      className: "text-right",
-    },
+    ...(canSeeBalance
+      ? [
+          {
+            key: "balance",
+            header: "Balance",
+            cell: (customer: CustomerDTO) => (
+              <LoanBalance balance={customer.loanBalance} />
+            ),
+            className: "text-right",
+          },
+        ]
+      : []),
     {
       key: "status",
       header: "Status",
@@ -90,10 +101,14 @@ export function CustomerList({
     { header: "Name", value: (customer) => customer.name },
     { header: "Phone", value: (customer) => customer.phone ?? "—" },
     { header: "Location", value: (customer) => customer.location ?? "—" },
-    {
-      header: "Balance (+ owes you, − credit)",
-      value: (customer) => customer.loanBalance,
-    },
+    ...(canSeeBalance
+      ? [
+          {
+            header: "Balance (+ owes you, − credit)",
+            value: (customer: CustomerDTO) => customer.loanBalance ?? "",
+          },
+        ]
+      : []),
     {
       header: "Status",
       value: (customer) => (customer.isActive ? "Active" : "Inactive"),

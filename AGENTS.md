@@ -32,7 +32,8 @@ use `src/lib/packing.ts` (client-safe) and `src/lib/carton-decimal.ts`
 (Decimal), never hand-rolled ratios. Accepting stock consumes the wax
 automatically; a wax count drives the under-production check in
 Analytics → Production. Sales always have a named customer. The Inventory
-Manager sees prices but no money overview. Unit conversions and recipes
+Manager sees no prices and no money overview (see "Price visibility"
+below). Unit conversions and recipes
 were removed (their tables are unused leftovers). See `docs/DECISIONS.md`.
 New permission `customer:create` — re-run `pnpm db:seed`.
 
@@ -184,14 +185,35 @@ drops unused `--color-*` theme tokens.
 - Schema changed: run `pnpm db:push`, then `pnpm db:seed`.
 
 **Cost visibility (2026-11-27):** cost, margin and profit need
-`product:cost` ("View costs"). The Inventory Manager doesn't have it and
-sees prices only. The server enforces it: `ToProductDTO`/`ToSaleDTO` take
-a required `showCost` (`CanSeeCost` in
-`src/features/products/cost-access.ts`) and null `currentCost` /
+`product:cost` ("View costs"). The Inventory Manager doesn't have it.
+The server enforces it: `ToProductDTO`/`ToSaleDTO` take a required
+`MoneyAccess` (`MoneyAccessFor` in `src/features/products/price-access.ts`,
+built on `CanSeeCost` in `cost-access.ts`) and null `currentCost` /
 `costPerKgAtSale` without it. The cost endpoints and the GraphQL
 `profitability` query refuse the request. Pages pass `canSeeCost` to the
 components that show cost. Any new route or view that exposes cost must
 do the same. Re-run `pnpm db:seed`.
+
+**Price visibility (2026-12-07):** prices need `product:price` ("View
+prices"); the Inventory Manager doesn't have it. They accept stock and
+record sales by quantity only. Without it the API nulls `currentPrice`,
+each sale's price fields and `totalAmount`, and the sales money summary;
+`GET/POST /products/[id]/prices` refuse. Products carry `hasPrice` so an
+unpriced product still can't be picked for a sale. Client components
+check `useHasPermission(PRICE_PERMISSION)`. The activity log looks the
+total up again (`SaleTotalForLog`). Customer balances are hidden too
+(next paragraph). Re-run `pnpm db:seed`. See DECISIONS.
+
+**Balance visibility (2026-12-07):** what customers owe or have in
+credit, and the account history, need `customer:balance` ("View
+balances"); the Inventory Manager doesn't have it. They still record
+payments and on-account sales (`loan:record`, `sale:create`); the
+system applies them and spends credit itself. Without it the API nulls
+`loanBalance` (`ToCustomerDTO(customer, showBalance)`,
+`src/features/customers/balance-access.ts`), ignores `sort=balance`,
+refuses `GET /loans/[accountId]/transactions`, and nulls a new
+transaction's `balanceAfter` / `change`. Client components check
+`useHasPermission(BALANCE_PERMISSION)`. Re-run `pnpm db:seed`.
 
 **Status:** The full business-domain build (Epics 1–8) is done and
 verified, and so is the UI/UX overhaul (Epics 9–12) — see

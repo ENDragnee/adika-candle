@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { NotifyError } from "@/components/feedback/notify-error";
 import { ReceivedDateField } from "@/components/inventory/received-date-field";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,6 +19,7 @@ import {
 import { CustomerSearch } from "@/features/customers/components/customer-search";
 import type { CustomerDTO } from "@/features/customers/validators/customer.schema";
 import { useActiveProducts } from "@/features/products/hooks/use-products";
+import { PRICE_PERMISSION } from "@/features/products/price-access";
 import {
   ReadShortage,
   type ShortageInfo,
@@ -122,6 +124,9 @@ function SummaryRow({
 export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
   const router = useRouter();
   const mode = useSaleUnitMode();
+  // product:price. Without it (the Inventory Manager) the API sends no
+  // prices: the sale is recorded by quantity, with no price or total shown.
+  const canSeePrice = useHasPermission(PRICE_PERMISSION);
   const showCartons = mode !== "PACKET";
   const showPackets = mode !== "CARTON";
   const { data: activeProducts = [], isLoading: productsLoading } =
@@ -173,7 +178,10 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
     // Carton counts come back at 6 dp; don't warn over that rounding.
     soldCartons > availableCartons + 1e-6;
 
-  const balance = customer ? Number(customer.loanBalance) : 0;
+  // Null without customer:balance: no credit figures are shown, and the
+  // server still spends any credit first.
+  const balance =
+    customer?.loanBalance != null ? Number(customer.loanBalance) : 0;
   const creditUsed =
     paymentType === "LOAN" && total !== null && balance < 0
       ? Math.min(total, -balance)
@@ -250,14 +258,16 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
                 key={item.id}
                 value={item.id}
                 // A product with no price can't be sold — the API rejects it.
-                disabled={!item.currentPrice}
+                disabled={!item.hasPrice}
               >
-                {item.name} ·{" "}
-                {!item.currentPrice
-                  ? "no price set"
-                  : mode === "PACKET"
-                    ? `${FormatMoney(Number(item.currentPrice) / PACKETS_PER_CARTON)} / pkt`
-                    : `${FormatMoney(item.currentPrice)} / crt`}
+                {item.name}
+                {!item.hasPrice
+                  ? " · no price set"
+                  : item.currentPrice === null
+                    ? null
+                    : mode === "PACKET"
+                      ? ` · ${FormatMoney(Number(item.currentPrice) / PACKETS_PER_CARTON)} / pkt`
+                      : ` · ${FormatMoney(item.currentPrice)} / crt`}
               </SelectItem>
             ))}
           </SelectContent>
@@ -381,14 +391,16 @@ export function RecordSaleForm({ onSuccess }: { onSuccess: () => void }) {
               product.packetMaterial?.name ?? null,
             )}
           />
-          <SummaryRow label="Price" value={priceLabel} />
+          {canSeePrice && <SummaryRow label="Price" value={priceLabel} />}
           {creditUsed > 0 && (
             <SummaryRow
               label="Paid from customer's credit"
               value={`−${FormatMoney(creditUsed)}`}
             />
           )}
-          <SummaryRow label="Total" value={FormatMoney(total)} emphasis />
+          {canSeePrice && (
+            <SummaryRow label="Total" value={FormatMoney(total)} emphasis />
+          )}
           {creditUsed > 0 && total !== null && (
             <p className="flex items-start gap-1.5 pt-1 text-xs text-muted-foreground">
               <InfoIcon className="mt-0.5 size-3.5 shrink-0" />

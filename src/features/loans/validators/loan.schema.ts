@@ -20,7 +20,9 @@ export const LoanTransactionSchema = z.object({
   loanAccountId: z.string(),
   type: LoanTransactionTypeSchema,
   amount: z.string(),
-  balanceAfter: z.string(),
+  // Null on a just-recorded entry for callers without customer:balance
+  // (the history itself needs that permission).
+  balanceAfter: z.string().nullable(),
   // Signed effect on the balance (+ = customer owes more, − = owes less /
   // has more credit). `amount` is a positive magnitude whose direction is
   // implied by type — except MANUAL_ADJUSTMENT, whose direction isn't

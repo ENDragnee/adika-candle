@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { CanSeeBalance } from "@/features/customers/balance-access";
 import type {
   CustomerDTO,
   UpdateCustomerInput,
@@ -23,7 +24,7 @@ export const GET = CreateApiRoute<unknown, Params, CustomerDTO>({
     permission: ["customer:manage", "customer:read"],
   },
   responseSchema: CustomerSchema,
-  handler: async (_body, _session, params) => {
+  handler: async (_body, session, params) => {
     const customer = await prisma.customer.findUnique({
       where: { id: params?.id },
       include: WITH_LOAN_ACCOUNT_INCLUDE,
@@ -36,7 +37,7 @@ export const GET = CreateApiRoute<unknown, Params, CustomerDTO>({
       );
     }
 
-    return ToCustomerDTO(customer);
+    return ToCustomerDTO(customer, CanSeeBalance(session?.permissions));
   },
 });
 
@@ -64,14 +65,14 @@ export const PATCH = CreateApiRoute<UpdateCustomerInput, Params, CustomerDTO>({
     entityLabel: result.name,
     changes: { ...body },
   }),
-  handler: async (body, _session, params) => {
+  handler: async (body, session, params) => {
     try {
       const customer = await prisma.customer.update({
         where: { id: params?.id },
         data: body,
         include: WITH_LOAN_ACCOUNT_INCLUDE,
       });
-      return ToCustomerDTO(customer);
+      return ToCustomerDTO(customer, CanSeeBalance(session?.permissions));
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&

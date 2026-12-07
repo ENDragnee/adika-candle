@@ -9,7 +9,9 @@ export const CustomerSchema = z.object({
   location: z.string().nullable(),
   isActive: z.boolean(),
   loanAccountId: z.string(),
-  loanBalance: z.string(),
+  // + owes us, − credit with us. Null for callers without
+  // customer:balance (../balance-access.ts).
+  loanBalance: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -52,7 +54,13 @@ type CustomerWithLoanAccount = Customer & { loanAccount: LoanAccount | null };
 // docs/DECISIONS.md, "Customer always gets a LoanAccount at creation
 // time") — but the relation is still optional in the schema, so this stays
 // defensive rather than asserting non-null.
-export function ToCustomerDTO(customer: CustomerWithLoanAccount): CustomerDTO {
+//
+// `showBalance` is CanSeeBalance(session permissions). Required, so no
+// route can forget it and show balances to the Inventory Manager.
+export function ToCustomerDTO(
+  customer: CustomerWithLoanAccount,
+  showBalance: boolean,
+): CustomerDTO {
   return {
     id: customer.id,
     name: customer.name,
@@ -60,7 +68,9 @@ export function ToCustomerDTO(customer: CustomerWithLoanAccount): CustomerDTO {
     location: customer.location,
     isActive: customer.isActive,
     loanAccountId: customer.loanAccount?.id ?? "",
-    loanBalance: (customer.loanAccount?.balance ?? 0).toString(),
+    loanBalance: showBalance
+      ? (customer.loanAccount?.balance ?? 0).toString()
+      : null,
     createdAt: customer.createdAt.toISOString(),
     updatedAt: customer.updatedAt.toISOString(),
   };

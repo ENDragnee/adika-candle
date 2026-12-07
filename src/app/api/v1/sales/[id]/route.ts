@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
 import {
   SaleSchema,
   ToSaleDTO,
@@ -28,7 +28,7 @@ export const GET = CreateApiRoute<unknown, Params>({
     return ToSaleDTO(
       sale,
       await LoadUserNames([sale.createdById, sale.voidedById]),
-      CanSeeCost(session?.permissions),
+      MoneyAccessFor(session?.permissions),
     );
   },
 });

@@ -1,5 +1,6 @@
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
 import { RecordSale } from "@/features/sales/server/record-sale";
+import { SaleTotalForLog } from "@/features/sales/server/sale-total";
 import {
   CreateSaleInputSchema,
   SaleQuerySchema,
@@ -110,17 +111,19 @@ export const GET = CreateApiRoute({
         new Prisma.Decimal(0)
       ).toString();
 
+    const access = MoneyAccessFor(session?.permissions);
+    // Money totals only for callers who may see prices (product:price).
+    const Money = (value: string) => (access.showPrice ? value : null);
+
     return {
-      data: sales.map((sale) =>
-        ToSaleDTO(sale, userNames, CanSeeCost(session?.permissions)),
-      ),
+      data: sales.map((sale) => ToSaleDTO(sale, userNames, access)),
       pagination: BuildPaginationMeta(query, total),
       summary: {
         saleCount: totals._count,
         totalCartons: totalCartons.toString(),
-        totalAmount: (totals._sum.totalAmount ?? 0).toString(),
-        cashAmount: SumFor("CASH"),
-        onAccountAmount: SumFor("LOAN"),
+        totalAmount: Money((totals._sum.totalAmount ?? 0).toString()),
+        cashAmount: Money(SumFor("CASH")),
+        onAccountAmount: Money(SumFor("LOAN")),
       },
     };
   },
@@ -131,25 +134,28 @@ export const POST = CreateApiRoute({
   schema: CreateSaleInputSchema,
   requiresAuth: { status: true, permission: "sale:create" },
   responseSchema: SaleSchema,
-  activity: ({ result }) => ({
-    type: "sales",
-    action: "sale.create",
-    message: `Sold ${FormatSaleQuantity(result, "BOTH")} of ${result.productName} for ETB ${result.totalAmount}${result.customerName ? ` to ${result.customerName}` : ""}${result.paymentType === "LOAN" ? " on account" : ""}${SoldSuffix(result.soldAt, result.createdAt)}`,
-    entityType: "sale",
-    entityId: result.id,
-    entityLabel: result.referenceCode,
-    changes: {
-      product: result.productName,
-      cartons: result.cartons,
-      ...(result.inputUnitName === "PACKET" && {
-        packets: result.inputQuantity,
-      }),
-      totalAmount: result.totalAmount,
-      paymentType: result.paymentType,
-      customer: result.customerName,
-      ...(result.soldAt && { soldAt: result.soldAt }),
-    },
-  }),
+  activity: async ({ result }) => {
+    const totalAmount = await SaleTotalForLog(result);
+    return {
+      type: "sales",
+      action: "sale.create",
+      message: `Sold ${FormatSaleQuantity(result, "BOTH")} of ${result.productName} for ETB ${totalAmount}${result.customerName ? ` to ${result.customerName}` : ""}${result.paymentType === "LOAN" ? " on account" : ""}${SoldSuffix(result.soldAt, result.createdAt)}`,
+      entityType: "sale",
+      entityId: result.id,
+      entityLabel: result.referenceCode,
+      changes: {
+        product: result.productName,
+        cartons: result.cartons,
+        ...(result.inputUnitName === "PACKET" && {
+          packets: result.inputQuantity,
+        }),
+        totalAmount,
+        paymentType: result.paymentType,
+        customer: result.customerName,
+        ...(result.soldAt && { soldAt: result.soldAt }),
+      },
+    };
+  },
   handler: async (body, session) => {
     // requiresAuth.status guarantees a session id here.
     const createdById = session?.id ?? "";
@@ -157,7 +163,7 @@ export const POST = CreateApiRoute({
     return ToSaleDTO(
       sale,
       await LoadUserNames([sale.createdById]),
-      CanSeeCost(session?.permissions),
+      MoneyAccessFor(session?.permissions),
     );
   },
 });

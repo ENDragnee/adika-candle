@@ -4,7 +4,11 @@ import { DescribeLoanBalance } from "@/lib/format";
 // A customer balance in words (Epic 21): "Owes you ETB 225.00" / "Credit
 // ETB 500.00" / "Settled" — never a bare signed number whose sign the
 // reader has to decode (docs/DECISIONS.md, LoanAccount.balance sign).
-export function LoanBalance({ balance }: { balance: string }) {
+// Null (no customer:balance) renders a dash, never "Settled".
+export function LoanBalance({ balance }: { balance: string | null }) {
+  if (balance === null) {
+    return <span className="text-muted-foreground">—</span>;
+  }
   const described = DescribeLoanBalance(balance);
   if (described.direction === "SETTLED") {
     return <ToneBadge tone="neutral">Settled</ToneBadge>;

@@ -20,7 +20,7 @@ export default async function InventoryCustomersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader description="Your customers and what they owe." />
+      <PageHeader description="Your customers and their purchases." />
       <CustomerList
         detailHrefBase="/inventory/customers"
         canCreate={canCreate}

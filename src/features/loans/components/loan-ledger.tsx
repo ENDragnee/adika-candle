@@ -72,7 +72,12 @@ const columns: DataTableColumn<LoanTransactionDTO>[] = [
   {
     key: "balance",
     header: "Balance after",
-    cell: (transaction) => <BalanceAfter value={transaction.balanceAfter} />,
+    cell: (transaction) =>
+      transaction.balanceAfter === null ? (
+        "—"
+      ) : (
+        <BalanceAfter value={transaction.balanceAfter} />
+      ),
     className: "text-right",
   },
   {
@@ -104,7 +109,7 @@ const exportColumns: ExportColumn<LoanTransactionDTO>[] = [
   },
   {
     header: "Balance after (+ owes you, − credit)",
-    value: (transaction) => transaction.balanceAfter,
+    value: (transaction) => transaction.balanceAfter ?? "",
   },
   { header: "Note", value: (transaction) => transaction.note ?? "" },
   { header: "By", value: (transaction) => transaction.createdByName ?? "" },
