@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MoneyAccess } from "@/features/products/price-access";
 import type { Customer, Product, Sale } from "@/generated/prisma/client";
 import { CartonsString, PerCarton, PerPacket } from "@/lib/carton-decimal";
 import { SoldDateSchema } from "@/lib/sold-date";
@@ -20,12 +21,13 @@ export const SaleSchema = z.object({
   // What people see: cartons sold and the price per carton, or per
   // packet (carton price ÷ 30) for sales entered in packets.
   // inputUnitName says which: "CARTON", or "PACKET" for a packet or mixed
-  // sale (inputQuantity is then the total packets).
+  // sale (inputQuantity is then the total packets). The four money fields
+  // are null for callers without product:price (2026-12-07).
   cartons: z.string(),
-  pricePerCarton: z.string(),
-  pricePerPacket: z.string(),
-  unitPriceAtSale: z.string(),
-  totalAmount: z.string(),
+  pricePerCarton: z.string().nullable(),
+  pricePerPacket: z.string().nullable(),
+  unitPriceAtSale: z.string().nullable(),
+  totalAmount: z.string().nullable(),
   // Snapshot of the active Cost.amountPerKg at sale time (Epic 15); null if
   // no Cost had ever been set for this product. Margin isn't computable for
   // that one sale — not an error, never backfilled. Also null for callers
@@ -56,13 +58,15 @@ type SaleWithRelations = Sale & { product: Product; customer: Customer | null };
 // isn't a Prisma relation — see LoadUserNames).
 export type UserNameMap = Map<string, string>;
 
-// `showCost` is CanSeeCost(session permissions). Without product:cost the
-// sale's cost snapshot is left out (null), so no profit can be derived.
+// `access` is MoneyAccessFor(session permissions). Without product:price
+// the sale's price and total are left out (null); without product:cost
+// its cost snapshot is, so no profit can be derived.
 export function ToSaleDTO(
   sale: SaleWithRelations,
   userNames: UserNameMap,
-  showCost: boolean,
+  access: MoneyAccess,
 ): SaleDTO {
+  const { showPrice, showCost } = access;
   return {
     id: sale.id,
     referenceCode: sale.referenceCode,
@@ -76,10 +80,14 @@ export function ToSaleDTO(
     inputRatioToKg: sale.inputRatioToKg.toString(),
     quantityKg: sale.quantityKg.toString(),
     cartons: CartonsString(sale.quantityKg, sale.product.cartonSize),
-    pricePerCarton: PerCarton(sale.unitPriceAtSale, sale.product.cartonSize),
-    pricePerPacket: PerPacket(sale.unitPriceAtSale, sale.product.cartonSize),
-    unitPriceAtSale: sale.unitPriceAtSale.toString(),
-    totalAmount: sale.totalAmount.toString(),
+    pricePerCarton: showPrice
+      ? PerCarton(sale.unitPriceAtSale, sale.product.cartonSize)
+      : null,
+    pricePerPacket: showPrice
+      ? PerPacket(sale.unitPriceAtSale, sale.product.cartonSize)
+      : null,
+    unitPriceAtSale: showPrice ? sale.unitPriceAtSale.toString() : null,
+    totalAmount: showPrice ? sale.totalAmount.toString() : null,
     costPerKgAtSale: showCost
       ? (sale.costPerKgAtSale?.toString() ?? null)
       : null,
@@ -160,9 +168,10 @@ export type CreateSaleInput = z.infer<typeof CreateSaleInputSchema>;
 export const SalesSummarySchema = z.object({
   saleCount: z.number().int(),
   totalCartons: z.string(),
-  totalAmount: z.string(),
-  cashAmount: z.string(),
-  onAccountAmount: z.string(),
+  // Money totals: null for callers without product:price.
+  totalAmount: z.string().nullable(),
+  cashAmount: z.string().nullable(),
+  onAccountAmount: z.string().nullable(),
 });
 export type SalesSummaryDTO = z.infer<typeof SalesSummarySchema>;
 

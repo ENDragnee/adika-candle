@@ -1,4 +1,4 @@
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
 import { ChangeSaleSoldDate } from "@/features/sales/server/change-sold-date";
 import {
   type SaleDTO,
@@ -39,7 +39,7 @@ export const PATCH = CreateApiRoute<ChangeSoldDateInput, Params, SaleDTO>({
     return ToSaleDTO(
       sale,
       await LoadUserNames([sale.createdById, sale.voidedById]),
-      CanSeeCost(session?.permissions),
+      MoneyAccessFor(session?.permissions),
     );
   },
 });

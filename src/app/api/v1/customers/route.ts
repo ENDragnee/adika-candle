@@ -1,3 +1,4 @@
+import { CanSeeBalance } from "@/features/customers/balance-access";
 import {
   CreateCustomerInputSchema,
   CustomerQuerySchema,
@@ -27,7 +28,8 @@ export const GET = CreateApiRoute({
     permission: ["customer:manage", "customer:read"],
   },
   responseSchema: PaginatedResponseSchema(CustomerSchema),
-  handler: async (query) => {
+  handler: async (query, session) => {
+    const showBalance = CanSeeBalance(session?.permissions);
     const where: Prisma.CustomerWhereInput | undefined = query.search
       ? { name: { contains: query.search, mode: "insensitive" } }
       : undefined;
@@ -37,7 +39,9 @@ export const GET = CreateApiRoute({
         where,
         include: WITH_LOAN_ACCOUNT_INCLUDE,
         orderBy:
-          query.sort === "balance"
+          // Sorting by balance would give balances away, so it's by name
+          // for anyone who can't see them.
+          query.sort === "balance" && showBalance
             ? [{ loanAccount: { balance: query.dir } }, { name: "asc" }]
             : [{ name: query.dir }],
         ...ToSkipTake(query),
@@ -45,7 +49,7 @@ export const GET = CreateApiRoute({
       prisma.customer.count({ where }),
     ]);
     return {
-      data: customers.map(ToCustomerDTO),
+      data: customers.map((customer) => ToCustomerDTO(customer, showBalance)),
       pagination: BuildPaginationMeta(query, total),
     };
   },
@@ -69,7 +73,7 @@ export const POST = CreateApiRoute({
     entityId: result.id,
     entityLabel: result.name,
   }),
-  handler: async (body) => {
+  handler: async (body, session) => {
     // A Customer always gets a LoanAccount at creation time (balance 0)
     // rather than lazily on first transaction — see docs/DECISIONS.md.
     const customer = await prisma.$transaction(async (tx) => {
@@ -80,6 +84,6 @@ export const POST = CreateApiRoute({
         include: WITH_LOAN_ACCOUNT_INCLUDE,
       });
     });
-    return ToCustomerDTO(customer);
+    return ToCustomerDTO(customer, CanSeeBalance(session?.permissions));
   },
 });

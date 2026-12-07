@@ -9,6 +9,7 @@ import {
   ProhibitIcon,
 } from "@phosphor-icons/react";
 import { useState } from "react";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import { Button } from "@/components/ui/button";
 import {
   DataTable,
@@ -34,6 +35,7 @@ import {
 import { ToneBadge } from "@/components/ui/tone-badge";
 import { useCustomers } from "@/features/customers/hooks/use-customers";
 import { useProducts } from "@/features/products/hooks/use-products";
+import { PRICE_PERMISSION } from "@/features/products/price-access";
 import { BusinessDateKey } from "@/lib/business-time";
 import {
   type DateRangePreset,
@@ -185,6 +187,7 @@ function BuildColumns({
   lockedThrough,
   linkBase,
   canSeeCost,
+  canSeePrice,
   mode,
 }: {
   showProduct: boolean;
@@ -195,6 +198,7 @@ function BuildColumns({
   lockedThrough: string | null;
   linkBase: string;
   canSeeCost: boolean;
+  canSeePrice: boolean;
   mode: SaleUnitMode;
 }): DataTableColumn<SaleDTO>[] {
   return [
@@ -249,27 +253,35 @@ function BuildColumns({
       cell: (sale) => (
         <span className="flex flex-col tabular-nums">
           <span>{FormatSaleQuantity(sale, mode)}</span>
-          <span className="text-xs text-muted-foreground">
-            {SaleUnitPriceLabel(sale)}
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: "total",
-      header: "Total",
-      cell: (sale) => (
-        <span
-          className={cn(
-            "font-medium tabular-nums",
-            sale.voidedAt && "line-through opacity-60",
+          {canSeePrice && (
+            <span className="text-xs text-muted-foreground">
+              {SaleUnitPriceLabel(sale)}
+            </span>
           )}
-        >
-          {FormatMoney(sale.totalAmount)}
         </span>
       ),
-      className: "text-right",
     },
+    // No price or total without product:price (the Inventory Manager
+    // sells by quantity only).
+    ...(canSeePrice
+      ? [
+          {
+            key: "total",
+            header: "Total",
+            cell: (sale: SaleDTO) => (
+              <span
+                className={cn(
+                  "font-medium tabular-nums",
+                  sale.voidedAt && "line-through opacity-60",
+                )}
+              >
+                {FormatMoney(sale.totalAmount)}
+              </span>
+            ),
+            className: "text-right",
+          },
+        ]
+      : []),
     {
       key: "payment",
       header: "Payment",
@@ -325,9 +337,9 @@ const exportColumns: ExportColumn<SaleDTO>[] = [
     value: (sale) =>
       sale.inputUnitName === "PACKET" ? sale.inputQuantity : "",
   },
-  { header: "Price / crt", value: (sale) => sale.pricePerCarton },
-  { header: "Price / pkt", value: (sale) => sale.pricePerPacket },
-  { header: "Total", value: (sale) => sale.totalAmount },
+  { header: "Price / crt", value: (sale) => sale.pricePerCarton ?? "" },
+  { header: "Price / pkt", value: (sale) => sale.pricePerPacket ?? "" },
+  { header: "Total", value: (sale) => sale.totalAmount ?? "" },
   {
     header: "Payment",
     value: (sale) => PAYMENT_TYPE_META[sale.paymentType].label,
@@ -366,7 +378,8 @@ export function SaleList({
   lockedThrough = null,
   initialRange = "all",
   linkBase = "/manager",
-  // The Inventory Manager sees each sale's price but no money totals.
+  // Money totals (cash, on account, total). Also hidden without
+  // product:price, which the Inventory Manager doesn't hold.
   showMoneySummary = true,
   // product:cost: shows each sale's profit in its details. Off by default;
   // the API sends no cost without it anyway.
@@ -425,6 +438,8 @@ export function SaleList({
     isFetching,
   } = useSales({ ...query, ...pager.params });
   const mode = useSaleUnitMode();
+  // product:price: each sale's price and total, and the money summary.
+  const canSeePrice = useHasPermission(PRICE_PERMISSION);
 
   const columns = BuildColumns({
     showProduct: !productId,
@@ -435,6 +450,7 @@ export function SaleList({
     lockedThrough,
     linkBase,
     canSeeCost,
+    canSeePrice,
     mode,
   });
 
@@ -581,7 +597,7 @@ export function SaleList({
                 : FormatSaleUnits(summary.totalCartons, mode)
             }
           />
-          {showMoneySummary && (
+          {showMoneySummary && canSeePrice && (
             <>
               <SummaryStat
                 label="Cash"

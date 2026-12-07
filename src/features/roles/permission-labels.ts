@@ -80,7 +80,12 @@ export const PERMISSION_LABELS: Record<string, PermissionLabel> = {
   },
   "product:read": {
     label: "View products",
-    description: "See the product catalog and prices.",
+    description: "See the product catalog.",
+  },
+  "product:price": {
+    label: "View prices",
+    description:
+      "See what each product sells for, and the price and total of every sale.",
   },
   "product:cost": {
     label: "View costs",
@@ -90,7 +95,7 @@ export const PERMISSION_LABELS: Record<string, PermissionLabel> = {
   "product:manage": {
     label: "Manage products",
     description:
-      "Add and edit products, and set new prices (and costs, with View costs).",
+      "Add and edit products, and set new prices (with View prices) and costs (with View costs).",
   },
   "category:manage": {
     label: "Manage categories",
@@ -106,7 +111,12 @@ export const PERMISSION_LABELS: Record<string, PermissionLabel> = {
   },
   "customer:read": {
     label: "View customers",
-    description: "See the customer list and their loan balances.",
+    description: "See the customer list and their purchases.",
+  },
+  "customer:balance": {
+    label: "View balances",
+    description:
+      "See what each customer owes or has in credit, and their account history.",
   },
   "customer:create": {
     label: "Add customers",
@@ -118,7 +128,8 @@ export const PERMISSION_LABELS: Record<string, PermissionLabel> = {
   },
   "loan:record": {
     label: "Record loan repayments",
-    description: "Record a customer paying down their loan balance.",
+    description:
+      "Record a payment or advance from a customer (balances need View balances).",
   },
   "loan:manage": {
     label: "Manage loans",

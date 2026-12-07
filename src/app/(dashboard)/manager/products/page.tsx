@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { CreateProductTrigger } from "@/features/products/components/create-product-trigger";
 import { ProductList } from "@/features/products/components/product-list";
 import { COST_PERMISSION } from "@/features/products/cost-access";
+import { PRICE_PERMISSION } from "@/features/products/price-access";
 import { CheckPermission } from "@/lib/session";
 
 // Reads the session directly — not a candidate for instant navigation.
@@ -17,6 +18,7 @@ export default async function ProductsPage() {
 
   const canManage = await CheckPermission("product:manage");
   const canSeeCost = await CheckPermission(COST_PERMISSION);
+  const canSeePrice = await CheckPermission(PRICE_PERMISSION);
 
   return (
     <div className="flex flex-col gap-4">
@@ -25,9 +27,11 @@ export default async function ProductsPage() {
           content. This page used to repeat "Products" in its own h1. */}
       <PageHeader
         description={
-          canSeeCost
-            ? "Everything you sell, with its current price, cost, and margin."
-            : "Everything you sell, with its current price."
+          !canSeePrice
+            ? "Everything you sell."
+            : canSeeCost
+              ? "Everything you sell, with its current price, cost, and margin."
+              : "Everything you sell, with its current price."
         }
       />
       {canManage && (

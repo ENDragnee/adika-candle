@@ -3,6 +3,7 @@
 import { WarningIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import type * as React from "react";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import {
   DataTable,
   type DataTableColumn,
@@ -18,6 +19,7 @@ import { FormatMoney, FormatPercent } from "@/lib/format";
 import { useListParams } from "@/lib/use-list-params";
 import { cn } from "@/lib/utils";
 import { useProducts } from "../hooks/use-products";
+import { PRICE_PERMISSION } from "../price-access";
 import { FetchProducts } from "../services/product.service";
 import type { ProductDTO } from "../validators/product.schema";
 
@@ -150,19 +152,24 @@ const allExportColumns: ExportColumn<ProductDTO>[] = [
   },
 ];
 
-// Columns derived from cost (cost and margin), hidden without product:cost.
+// Columns derived from cost (cost and margin), hidden without product:cost;
+// price (and margin) hidden without product:price.
 const COST_COLUMN_KEYS = new Set(["cost", "margin"]);
 const COST_EXPORT_HEADERS = new Set(["Cost / crt", "Margin %"]);
+const PRICE_COLUMN_KEYS = new Set(["price", "margin"]);
+const PRICE_EXPORT_HEADERS = new Set(["Price / crt", "Margin %"]);
 
 export function ProductList({ canSeeCost }: { canSeeCost: boolean }) {
-  const columns = canSeeCost
-    ? allColumns
-    : allColumns.filter((column) => !COST_COLUMN_KEYS.has(column.key));
-  const exportColumns = canSeeCost
-    ? allExportColumns
-    : allExportColumns.filter(
-        (column) => !COST_EXPORT_HEADERS.has(column.header),
-      );
+  const canSeePrice = useHasPermission(PRICE_PERMISSION);
+  const Hidden = (key: string, costKeys: Set<string>, priceKeys: Set<string>) =>
+    (!canSeeCost && costKeys.has(key)) || (!canSeePrice && priceKeys.has(key));
+  const columns = allColumns.filter(
+    (column) => !Hidden(column.key, COST_COLUMN_KEYS, PRICE_COLUMN_KEYS),
+  );
+  const exportColumns = allExportColumns.filter(
+    (column) =>
+      !Hidden(column.header, COST_EXPORT_HEADERS, PRICE_EXPORT_HEADERS),
+  );
   const list = useListParams<ProductSort>("default");
   const { data: result, isLoading, isFetching } = useProducts(list.params);
 

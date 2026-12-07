@@ -19,7 +19,9 @@ import { CreateCustomerForm } from "./create-customer-form";
 
 const RESULT_LIMIT = 6;
 
+// Nothing without customer:balance (loanBalance is null).
 function BalanceLine({ customer }: { customer: CustomerDTO }) {
+  if (customer.loanBalance === null) return null;
   const described = DescribeLoanBalance(customer.loanBalance);
   return (
     <span className="text-xs text-muted-foreground">

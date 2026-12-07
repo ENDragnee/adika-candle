@@ -25,12 +25,22 @@ const MODULE_PERMISSIONS: Record<string, string[]> = {
   // the Inventory Manager: they take no data or metrics out of the app.
   data: ["data:export"],
   activity: ["activity:read"],
-  // product:cost — see costs and anything derived from them (margin,
-  // profit). The Inventory Manager doesn't get it: they see prices only.
-  product: ["product:read", "product:manage", "product:cost"],
+  // product:price — see prices and anything built from them (sale price
+  // and total, money totals). product:cost — see costs and anything
+  // derived from them (margin, profit). The Inventory Manager gets
+  // neither: they accept and sell in crt, by quantity only (2026-12-07).
+  product: ["product:read", "product:manage", "product:price", "product:cost"],
   category: ["category:manage"],
   stock: ["stock:read", "stock:accept", "stock:adjust"],
-  customer: ["customer:read", "customer:create", "customer:manage"],
+  // customer:balance — see what customers owe or have in credit and their
+  // account history. Not given to the Inventory Manager (2026-12-07):
+  // they record payments and on-account sales without seeing balances.
+  customer: [
+    "customer:read",
+    "customer:create",
+    "customer:manage",
+    "customer:balance",
+  ],
   loan: ["loan:record", "loan:manage"],
   sale: ["sale:create", "sale:read", "sale:void", "sale:restore"],
   user: ["user:manage"],

@@ -13,6 +13,7 @@ import type {
 import { CartonsString, PerCarton } from "@/lib/carton-decimal";
 import { ListQuerySchema } from "@/lib/list-query";
 import { CARTON_SIZES } from "@/lib/packing";
+import type { MoneyAccess } from "../price-access";
 
 export const CartonSizeSchema = z.enum(CARTON_SIZES);
 
@@ -32,10 +33,14 @@ export const ProductSchema = z.object({
   // Normal (7 kg) or Plus (8.5 kg) — see src/lib/packing.ts.
   cartonSize: CartonSizeSchema,
   // Active price/cost per carton (stored per kg, converted here). Null =
-  // not set. `currentCost` is also null when the caller lacks
-  // product:cost (see ../cost-access.ts).
+  // not set. `currentPrice` is also null when the caller lacks
+  // product:price (../price-access.ts), `currentCost` when they lack
+  // product:cost (../cost-access.ts).
   currentPrice: z.string().nullable(),
   currentCost: z.string().nullable(),
+  // Whether an active price is set, sent to everyone: a product with no
+  // price can't be sold, even by someone who can't see the price.
+  hasPrice: z.boolean(),
   // Low-stock alert level in cartons. Null means no alert is ever raised
   // for this product. New products start at 2 crt — see docs/DECISIONS.md
   // (2026-11-28, "Low-stock alerts on every product and material").
@@ -110,15 +115,16 @@ type ProductWithRelations = Product & {
   _count: { stockLedgerEntries: number };
 };
 
-// `showCost` is CanSeeCost(session permissions). Required, so no route can
-// forget it and leak cost to the Inventory Manager.
+// `access` is MoneyAccessFor(session permissions). Required, so no route
+// can forget it and leak price or cost to the Inventory Manager.
 export function ToProductDTO(
   product: ProductWithRelations,
-  showCost: boolean,
+  access: MoneyAccess,
 ): ProductDTO {
   const size = product.cartonSize;
-  const price = product.prices[0]?.amountPerKg;
-  const cost = showCost ? product.costs[0]?.amountPerKg : undefined;
+  const activePrice = product.prices[0]?.amountPerKg;
+  const price = access.showPrice ? activePrice : undefined;
+  const cost = access.showCost ? product.costs[0]?.amountPerKg : undefined;
   return {
     id: product.id,
     name: product.name,
@@ -129,6 +135,7 @@ export function ToProductDTO(
     cartonSize: size,
     currentPrice: price ? PerCarton(price, size) : null,
     currentCost: cost ? PerCarton(cost, size) : null,
+    hasPrice: activePrice !== undefined,
     lowStockThresholdCartons: product.lowStockThresholdKg
       ? CartonsString(product.lowStockThresholdKg, size)
       : null,

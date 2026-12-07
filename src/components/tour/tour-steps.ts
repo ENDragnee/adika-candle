@@ -108,7 +108,7 @@ const RECORD_PAYMENT: PageStepDef = {
   target: TOP_BAR,
   title: "Payments and advances",
   description:
-    "Open a customer and choose “Record payment”. Paying more than they owe leaves credit for their next sales.",
+    "Open a customer and choose “Record payment” for money they hand over. The system applies it to their account and spends any credit on their next sales.",
   permission: ["loan:record", "loan:manage"],
 };
 
@@ -229,7 +229,7 @@ export const TOUR_PAGES: Record<string, TourPageDef> = {
     ],
   },
   "/inventory/customers": {
-    nav: "Your customers, what each owes and any credit they have.",
+    nav: "Your customers and what they bought.",
     steps: [RECORD_PAYMENT],
   },
   "/manager/loans": {

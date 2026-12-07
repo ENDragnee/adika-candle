@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  CanSeePrice,
+  PRICE_PERMISSION,
+} from "@/features/products/price-access";
 import type { SetNewPriceInput } from "@/features/products/validators/price.schema";
 import {
   PriceSchema,
@@ -23,7 +27,9 @@ type Params = { id: string };
 export const GET = CreateApiRoute<PaginationQuery, Params>({
   moduleName: "products.prices",
   schema: PaginationQuerySchema,
-  requiresAuth: { status: true, permission: "product:read" },
+  // Price history is price data: product:price, not product:read (the
+  // Inventory Manager reads products but sees no prices).
+  requiresAuth: { status: true, permission: PRICE_PERMISSION },
   responseSchema: PaginatedResponseSchema(PriceSchema),
   handler: async (query, _session, params) => {
     const where = { productId: params?.id };
@@ -66,6 +72,18 @@ export const POST = CreateApiRoute<SetNewPriceInput, Params>({
     };
   },
   handler: async (body, session, params) => {
+    // Setting a price needs product:manage *and* product:price —
+    // requiresAuth's string[] means any-of, so the second is checked here.
+    if (!CanSeePrice(session?.permissions)) {
+      return NextResponse.json(
+        {
+          error: "You don't have permission to do this.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 },
+      );
+    }
+
     const productId = params?.id;
 
     if (!productId) {

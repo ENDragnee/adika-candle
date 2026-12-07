@@ -2,9 +2,9 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
 
-// Server-side enforcement of product:cost (2026-11-27): the Inventory
-// Manager gets prices but no cost from the API, and the cost endpoints
-// refuse them outright.
+// Server-side enforcement of product:cost (2026-11-27) and product:price
+// (2026-12-07): the Inventory Manager gets neither price nor cost from
+// the API, and the cost and price-history endpoints refuse them outright.
 
 vi.mock("@/lib/activity/record-activity", () => ({
   RecordActivity: vi.fn(),
@@ -49,6 +49,8 @@ const product = {
   costs: [{ amountPerKg: D(60) }],
   packetMaterialId: null,
   packetMaterial: null,
+  cartonMaterialId: null,
+  cartonMaterial: null,
   _count: { stockLedgerEntries: 0 },
 };
 
@@ -70,9 +72,15 @@ vi.mock("@/lib/prisma", () => ({ prisma }));
 const productsRoute = await import("../route");
 const productRoute = await import("../[id]/route");
 const costsRoute = await import("../[id]/costs/route");
+const pricesRoute = await import("../[id]/prices/route");
 
 const INVENTORY_MANAGER = ["product:read", "sale:read", "sale:create"];
-const MANAGER = ["product:read", "product:manage", "product:cost"];
+const MANAGER = [
+  "product:read",
+  "product:manage",
+  "product:price",
+  "product:cost",
+];
 const context = { params: Promise.resolve({ id: "p1" }) };
 
 function Get(url: string) {
@@ -84,30 +92,32 @@ describe("product cost access", () => {
     vi.clearAllMocks();
   });
 
-  it("lists products with price but no cost for the Inventory Manager", async () => {
+  it("lists products with no price or cost for the Inventory Manager", async () => {
     permissions = INVENTORY_MANAGER;
     const response = await productsRoute.GET(Get("/api/v1/products"), context);
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body.data[0].currentPrice).toBe("700");
+    expect(body.data[0].currentPrice).toBeNull();
     expect(body.data[0].currentCost).toBeNull();
+    expect(body.data[0].hasPrice).toBe(true);
   });
 
   it("lists products with cost for the Manager", async () => {
     permissions = MANAGER;
     const response = await productsRoute.GET(Get("/api/v1/products"), context);
     const body = await response.json();
+    expect(body.data[0].currentPrice).toBe("700");
     expect(body.data[0].currentCost).toBe("420");
   });
 
-  it("returns one product with no cost for the Inventory Manager", async () => {
+  it("returns one product with no price or cost for the Inventory Manager", async () => {
     permissions = INVENTORY_MANAGER;
     const response = await productRoute.GET(
       Get("/api/v1/products/p1"),
       context,
     );
     const body = await response.json();
-    expect(body.currentPrice).toBe("700");
+    expect(body.currentPrice).toBeNull();
     expect(body.currentCost).toBeNull();
   });
 
@@ -145,6 +155,28 @@ describe("product cost access", () => {
       new NextRequest("http://localhost/api/v1/products/p1/costs", {
         method: "POST",
         body: JSON.stringify({ amountPerCarton: 420 }),
+      }),
+      context,
+    );
+    expect(response.status).toBe(403);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses price history without product:price", async () => {
+    permissions = INVENTORY_MANAGER;
+    const response = await pricesRoute.GET(
+      Get("/api/v1/products/p1/prices"),
+      context,
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses setting a price to product:manage without product:price", async () => {
+    permissions = ["product:read", "product:manage"];
+    const response = await pricesRoute.POST(
+      new NextRequest("http://localhost/api/v1/products/p1/prices", {
+        method: "POST",
+        body: JSON.stringify({ amountPerCarton: 700 }),
       }),
       context,
     );

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
 import { DEFAULT_PRODUCT_SORT } from "@/features/products/product-order";
 import {
   FindProductPageInDefaultOrder,
@@ -74,7 +74,7 @@ export const GET = CreateApiRoute({
     ]);
     return {
       data: products.map((product) =>
-        ToProductDTO(product, CanSeeCost(session?.permissions)),
+        ToProductDTO(product, MoneyAccessFor(session?.permissions)),
       ),
       pagination: BuildPaginationMeta(query, total),
     };
@@ -137,7 +137,7 @@ export const POST = CreateApiRoute({
             include: ACTIVE_PRICE_INCLUDE,
           });
         });
-        return ToProductDTO(product, CanSeeCost(session?.permissions));
+        return ToProductDTO(product, MoneyAccessFor(session?.permissions));
       } catch (err) {
         const isSkuCollision =
           err instanceof Prisma.PrismaClientKnownRequestError &&

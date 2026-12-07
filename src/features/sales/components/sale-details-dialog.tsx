@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChangeReceivedDateDialog } from "@/components/inventory/change-received-date-dialog";
+import { useHasPermission } from "@/components/providers/permissions-provider";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ToneBadge } from "@/components/ui/tone-badge";
+import { PRICE_PERMISSION } from "@/features/products/price-access";
 import { useSaleUnitMode } from "@/lib/feature-flags/use-flags";
 import {
   FormatDate,
@@ -59,6 +61,9 @@ export function SaleDetailsDialog({
   canSeeCost: boolean;
 }) {
   const mode = useSaleUnitMode();
+  // product:price. Without it the API sends no price or total, and both
+  // rows are hidden (the Inventory Manager sells by quantity only).
+  const canSeePrice = useHasPermission(PRICE_PERMISSION);
   const changeSoldDate = useChangeSoldDate(sale.id);
   const soldAt = sale.soldAt ?? sale.createdAt;
   const quantity = FormatSaleQuantity(sale, mode);
@@ -136,22 +141,26 @@ export function SaleDetailsDialog({
               <span className="text-muted-foreground"> ({breakdown})</span>
             )}
           </Row>
-          <Row label="Price at sale">
-            {SaleUnitPriceLabel(sale)}
-            {sale.inputUnitName === "PACKET" && (
-              <span className="text-muted-foreground">
-                {" "}
-                ({FormatMoney(sale.pricePerCarton)} / crt)
-              </span>
-            )}
-          </Row>
+          {canSeePrice && (
+            <Row label="Price at sale">
+              {SaleUnitPriceLabel(sale)}
+              {sale.inputUnitName === "PACKET" && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  ({FormatMoney(sale.pricePerCarton)} / crt)
+                </span>
+              )}
+            </Row>
+          )}
           <Row label="Payment">{PAYMENT_TYPE_META[sale.paymentType].label}</Row>
-          <Row label="Total">
-            <span className="font-semibold">
-              {FormatMoney(sale.totalAmount)}
-            </span>
-          </Row>
-          {canSeeCost && (
+          {canSeePrice && (
+            <Row label="Total">
+              <span className="font-semibold">
+                {FormatMoney(sale.totalAmount)}
+              </span>
+            </Row>
+          )}
+          {canSeeCost && canSeePrice && (
             <Row label="Profit">
               {profit === null ? (
                 <span className="text-muted-foreground">No cost on record</span>

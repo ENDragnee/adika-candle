@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  BALANCE_PERMISSION,
+  CanSeeBalance,
+} from "@/features/customers/balance-access";
 import type { CreateLoanTransactionInput } from "@/features/loans/validators/loan.schema";
 import {
   CreateLoanTransactionInputSchema,
@@ -24,7 +28,9 @@ type Params = { accountId: string };
 export const GET = CreateApiRoute<PaginationQuery, Params>({
   moduleName: "loans.transactions",
   schema: PaginationQuerySchema,
-  requiresAuth: { status: true, permission: ["loan:manage", "loan:record"] },
+  // The account history is balances and amounts: customer:balance, not
+  // loan:record (the Inventory Manager records payments blind).
+  requiresAuth: { status: true, permission: BALANCE_PERMISSION },
   responseSchema: PaginatedResponseSchema(LoanTransactionSchema),
   handler: async (query, _session, params) => {
     const where = { loanAccountId: params?.accountId };
@@ -69,6 +75,17 @@ export const POST = CreateApiRoute<CreateLoanTransactionInput, Params>({
   responseSchema: LoanTransactionSchema,
   activity: async ({ body, result, params }) => {
     const customer = await CustomerNameForAccount(params?.accountId);
+    // The response leaves the balance out for a caller without
+    // customer:balance; the log (read by Managers) still records it.
+    const balanceAfter =
+      result.balanceAfter ??
+      (
+        await prisma.loanTransaction.findUnique({
+          where: { id: result.id },
+          select: { balanceAfter: true },
+        })
+      )?.balanceAfter.toString() ??
+      null;
     const verb =
       body.type === "REPAYMENT_RECEIVED"
         ? "Recorded a payment of"
@@ -86,8 +103,8 @@ export const POST = CreateApiRoute<CreateLoanTransactionInput, Params>({
       changes: {
         type: body.type,
         amount: body.amount,
-        change: result.change,
-        balanceAfter: result.balanceAfter,
+        change: result.change ?? `-${body.amount}`,
+        balanceAfter,
         note: body.note,
       },
     };
@@ -164,8 +181,11 @@ export const POST = CreateApiRoute<CreateLoanTransactionInput, Params>({
       });
     });
 
-    return ToLoanTransactionDTO(transaction, {
+    const dto = ToLoanTransactionDTO(transaction, {
       change: delta.toString(),
     });
+    return CanSeeBalance(session?.permissions)
+      ? dto
+      : { ...dto, balanceAfter: null, change: null };
   },
 });

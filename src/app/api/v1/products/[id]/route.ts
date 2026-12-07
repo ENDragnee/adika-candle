@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { CanSeeCost } from "@/features/products/cost-access";
+import { MoneyAccessFor } from "@/features/products/price-access";
 import {
   RenameOwnPackaging,
   ResolvePackaging,
@@ -36,7 +36,7 @@ export const GET = CreateApiRoute<unknown, Params, ProductDTO>({
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    return ToProductDTO(product, CanSeeCost(session?.permissions));
+    return ToProductDTO(product, MoneyAccessFor(session?.permissions));
   },
 });
 
@@ -155,7 +155,7 @@ export const PATCH = CreateApiRoute<UpdateProductInput, Params, ProductDTO>({
           include: ACTIVE_PRICE_INCLUDE,
         });
       });
-      return ToProductDTO(product, CanSeeCost(session?.permissions));
+      return ToProductDTO(product, MoneyAccessFor(session?.permissions));
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
